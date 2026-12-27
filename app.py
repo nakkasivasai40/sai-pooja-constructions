@@ -8,6 +8,20 @@ app = Flask(__name__, template_folder="templates", static_folder="static")
 app.secret_key = os.environ.get("SECRET_KEY", "sai-pooja-constructions-secret-v6")
 DB_PATH = os.environ.get("DB_PATH", os.path.join(os.path.dirname(__file__), "sai_pooja.db"))
 
+# Render Environment Variables నుండి Admin వివరాలు తీసుకోవడం
+# (మీరు ADMIN_USER/ADMIN_PIN లేదా ADMIN_USERNAME/ADMIN_PASSWORD ఏది పెట్టినా పనిచేస్తుంది)
+ENV_ADMIN_USER = (
+    os.environ.get("ADMIN_USER")
+    or os.environ.get("ADMIN_USERNAME")
+    or "admin"
+).strip().lower()
+
+ENV_ADMIN_PIN = (
+    os.environ.get("ADMIN_PIN")
+    or os.environ.get("ADMIN_PASSWORD")
+    or "1234"
+).strip()
+
 WORKER_TYPE_META = {
     "none": ("General User", "సాధారణ యూజర్", "", ""),
     "mason": ("Mason (Mestri)", "మేస్త్రీ", "Mestri (Mason)", "మేస్త్రీ"),
@@ -130,10 +144,16 @@ def init_db():
             VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
             [
-                ("u-1", "Owner / Admin", "admin", "1234", "admin", "none", ""),
+                ("u-1", "Owner / Admin", ENV_ADMIN_USER, ENV_ADMIN_PIN, "admin", "none", ""),
                 ("u-2", "Site Supervisor", "supervisor", "2222", "supervisor", "none", "site-1"),
                 ("u-3", "Client Viewer", "client", "3333", "client", "none", "site-1"),
             ],
+        )
+    else:
+        # Render లో Environment Variable మారిస్తే, అడ్మిన్ (u-1) లాగిన్ కూడా అప్‌డేట్ అవుతుంది
+        cur.execute(
+            "UPDATE users SET username = ?, pin = ? WHERE id = 'u-1'",
+            (ENV_ADMIN_USER, ENV_ADMIN_PIN),
         )
 
     cur.execute("SELECT COUNT(*) FROM sites")
@@ -177,15 +197,15 @@ def init_db():
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
-                ("e-1", today, "site-1", "materials", "expense", "cement", "Cement 50 bags (UltraTech)", "", 18500, "50 bags", "paid", "Ground floor slab", "admin", "admin", now_str),
+                ("e-1", today, "site-1", "materials", "expense", "cement", "Cement 50 bags (UltraTech)", "", 18500, "50 bags", "paid", "Ground floor slab", ENV_ADMIN_USER, ENV_ADMIN_USER, now_str),
                 ("e-2", today, "site-1", "labor", "expense", "mason", "Mestri Kuli (2 days)", "w-1", 2000, "2 days", "paid", "Brick work", "supervisor", "supervisor", now_str),
-                ("e-3", today, "site-1", "other", "collection", "misc", "Client Advance Collection", "", 50000, "1st installment", "paid", "From Srinivas Rao", "admin", "admin", now_str),
-                ("e-4", today, "site-2", "labor", "expense", "centering", "Centering Advance", "w-3", 10000, "Advance", "paid", "1st floor slab", "admin", "admin", now_str),
+                ("e-3", today, "site-1", "other", "collection", "misc", "Client Advance Collection", "", 50000, "1st installment", "paid", "From Srinivas Rao", ENV_ADMIN_USER, ENV_ADMIN_USER, now_str),
+                ("e-4", today, "site-2", "labor", "expense", "centering", "Centering Advance", "w-3", 10000, "Advance", "paid", "1st floor slab", ENV_ADMIN_USER, ENV_ADMIN_USER, now_str),
             ],
         )
         cur.execute(
             "INSERT INTO activity_log (timestamp, username, action, details) VALUES (?, ?, ?, ?)",
-            (now_str, "admin", "INIT", "Initial demo data loaded for Sai Pooja Constructions"),
+            (now_str, ENV_ADMIN_USER, "INIT", "Initial demo data loaded for Sai Pooja Constructions"),
         )
 
     conn.commit()
