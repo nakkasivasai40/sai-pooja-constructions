@@ -1,3 +1,9 @@
+// ==========================================
+// Sai Puja Constructions (Sai Pooja Constructions)
+// Site, Expense & Daily Attendance Tracker
+// ==========================================
+const APP_TITLE = "Sai Puja Constructions";
+
 let currentUser = null;
 let activeSiteId = 'all';
 let state = {
@@ -37,28 +43,34 @@ async function checkAuth() {
     const data = await apiFetch('/api/me');
     currentUser = data.user;
     if (currentUser) {
-      qs('loginScreen').classList.add('hidden');
-      qs('appShell').classList.remove('hidden');
+      qs('loginScreen')?.classList.add('hidden');
+      qs('appShell')?.classList.remove('hidden');
       document.body.className = `role-${currentUser.role}`;
-      qs('userBadge').textContent = `${currentUser.name} (${currentUser.role.toUpperCase()})`;
+      const badge = qs('userBadge');
+      if (badge) {
+        badge.textContent = `${currentUser.name} (${currentUser.role.toUpperCase()})`;
+      }
       await loadState();
     } else {
-      qs('loginScreen').classList.remove('hidden');
-      qs('appShell').classList.add('hidden');
+      qs('loginScreen')?.classList.remove('hidden');
+      qs('appShell')?.classList.add('hidden');
       document.body.className = '';
     }
   } catch (err) {
-    console.error(err);
+    console.error('Auth check error:', err);
   }
 }
 
 qs('loginForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const errEl = qs('loginError');
-  errEl.classList.add('hidden');
+  if (errEl) errEl.classList.add('hidden');
   try {
-    const username = qs('loginUsername').value.trim();
-    const pin = qs('loginPin').value.trim();
+    const usernameEl = qs('loginUsername') || qs('loginUser');
+    const pinEl = qs('loginPin') || qs('loginPassword');
+    const username = usernameEl ? usernameEl.value.trim() : '';
+    const pin = pinEl ? pinEl.value.trim() : '';
+
     const data = await apiFetch('/api/login', {
       method: 'POST',
       body: JSON.stringify({ username, pin })
@@ -66,23 +78,33 @@ qs('loginForm')?.addEventListener('submit', async (e) => {
     currentUser = data.user;
     await checkAuth();
   } catch (err) {
-    errEl.textContent = err.message;
-    errEl.classList.remove('hidden');
+    if (errEl) {
+      errEl.textContent = err.message;
+      errEl.classList.remove('hidden');
+    } else {
+      showToast(err.message);
+    }
   }
 });
 
 qs('logoutBtn')?.addEventListener('click', async () => {
-  await apiFetch('/api/logout', { method: 'POST' });
+  try {
+    await apiFetch('/api/logout', { method: 'POST' });
+  } catch (e) {}
   currentUser = null;
   await checkAuth();
 });
 
 // ---------- LOAD STATE ----------
 async function loadState() {
-  state = await apiFetch('/api/state');
-  populateSiteSelectors();
-  populateWorkerSelectors();
-  renderAll();
+  try {
+    state = await apiFetch('/api/state');
+    populateSiteSelectors();
+    populateWorkerSelectors();
+    renderAll();
+  } catch (err) {
+    console.error('State load error:', err);
+  }
 }
 
 function populateSiteSelectors() {
@@ -91,7 +113,7 @@ function populateSiteSelectors() {
   const attendanceSite = qs('attendanceSite');
   const newUserSite = qs('newUserSite');
 
-  const optionsHtml = state.sites
+  const optionsHtml = (state.sites || [])
     .map((s) => `<option value="${s.id}">${s.name}</option>`)
     .join('');
 
@@ -123,22 +145,17 @@ function populateWorkerSelectors() {
   if (!entryWorker) return;
   entryWorker.innerHTML =
     `<option value="">-- No Worker --</option>` +
-    state.workers.map((w) => `<option value="${w.id}">${w.name} (${w.role})</option>`).join('');
+    (state.workers || []).map((w) => `<option value="${w.id}">${w.name} (${w.role})</option>`).join('');
 }
 
 function getSiteName(id) {
-  const s = state.sites.find((x) => x.id === id);
+  const s = (state.sites || []).find((x) => x.id === id);
   return s ? s.name : id;
 }
 
-function getWorkerName(id) {
-  const w = state.workers.find((x) => x.id === id);
-  return w ? w.name : '';
-}
-
 function filteredEntries() {
-  if (activeSiteId === 'all') return state.entries;
-  return state.entries.filter((e) => e.siteId === activeSiteId);
+  if (activeSiteId === 'all') return state.entries || [];
+  return (state.entries || []).filter((e) => e.siteId === activeSiteId);
 }
 
 // ---------- RENDER ALL ----------
@@ -169,7 +186,7 @@ function renderDashboard() {
       <div class="stat-card"><small>Total Expense</small><strong>₹${expense.toLocaleString()}</strong></div>
       <div class="stat-card"><small>Total Collection</small><strong>₹${collection.toLocaleString()}</strong></div>
       <div class="stat-card"><small>Balance</small><strong>₹${balance.toLocaleString()}</strong></div>
-      <div class="stat-card"><small>Workers</small><strong>${state.workers.length}</strong></div>
+      <div class="stat-card"><small>Workers</small><strong>${(state.workers || []).length}</strong></div>
     `;
   }
 
@@ -185,7 +202,7 @@ function renderEntryRow(e) {
     <div class="list-row">
       <div>
         <strong>${e.itemLabel}</strong><br />
-        <small>${e.date} • ${getSiteName(e.siteId)} • ${badge} • ${e.status.toUpperCase()}</small>
+        <small>${e.date} • ${getSiteName(e.siteId)} • ${badge} • ${(e.status || '').toUpperCase()}</small>
       </div>
       <div><strong>₹${Number(e.amount || 0).toLocaleString()}</strong></div>
     </div>
@@ -203,13 +220,13 @@ function renderWorkers() {
   const el = qs('workersList');
   if (!el) return;
   el.innerHTML =
-    state.workers
+    (state.workers || [])
       .map(
         (w) => `
       <div class="list-row">
         <div>
           <strong>${w.name}</strong> (${w.role})<br />
-          <small>${w.phone || 'No phone'} • ${w.address}</small>
+          <small>${w.phone || 'No phone'} • ${w.address || ''}</small>
         </div>
       </div>
     `
@@ -217,7 +234,7 @@ function renderWorkers() {
       .join('') || '<p>No workers added yet.</p>';
 }
 
-// ---------- ATTENDANCE ----------
+// ---------- DAILY ATTENDANCE ----------
 function renderAttendance() {
   const listEl = qs('attendanceList');
   const dateEl = qs('attendanceDate');
@@ -228,7 +245,7 @@ function renderAttendance() {
 
   if (!dateEl.value) dateEl.value = todayStr();
   const selDate = dateEl.value;
-  const selSite = siteEl.value || (state.sites[0] ? state.sites[0].id : '');
+  const selSite = siteEl.value || (state.sites && state.sites[0] ? state.sites[0].id : '');
 
   if (!selSite) {
     listEl.innerHTML = '<p>Please add a site first to mark attendance.</p>';
@@ -237,11 +254,12 @@ function renderAttendance() {
 
   let presentCount = 0;
   let totalWage = 0;
+  const attList = state.attendance || [];
 
   listEl.innerHTML =
-    state.workers
+    (state.workers || [])
       .map((w) => {
-        const rec = state.attendance.find(
+        const rec = attList.find(
           (a) => a.date === selDate && a.workerId === w.id && a.siteId === selSite
         );
         const status = rec ? rec.status : '';
@@ -269,10 +287,9 @@ function renderAttendance() {
       .join('') || '<p>No workers found. Add workers above first.</p>';
 
   if (summaryEl) {
-    summaryEl.textContent = `Present/Half: ${presentCount}/${state.workers.length} • Wages: ₹${totalWage}`;
+    summaryEl.textContent = `Present/Half: ${presentCount}/${(state.workers || []).length} • Wages: ₹${totalWage}`;
   }
 
-  // Bind buttons
   listEl.querySelectorAll('.att-row').forEach((row) => {
     let selectedStatus = '';
     const activeBtn = row.querySelector('.att-btn.active');
@@ -286,7 +303,7 @@ function renderAttendance() {
       });
     });
 
-    row.querySelector('.att-save-btn').addEventListener('click', async () => {
+    row.querySelector('.att-save-btn')?.addEventListener('click', async () => {
       if (!selectedStatus) {
         showToast('Please select Present / Half / Absent / Off first.');
         return;
@@ -318,13 +335,13 @@ function renderSites() {
   const el = qs('sitesList');
   if (!el) return;
   el.innerHTML =
-    state.sites
+    (state.sites || [])
       .map(
         (s) => `
       <div class="list-row">
         <div>
           <strong>${s.name}</strong><br />
-          <small>${s.address} • Budget: ₹${Number(s.budget || 0).toLocaleString()}</small>
+          <small>${s.address || ''} • Budget: ₹${Number(s.budget || 0).toLocaleString()}</small>
         </div>
       </div>
     `
@@ -335,13 +352,13 @@ function renderSites() {
 function renderAdmin() {
   const uEl = qs('usersList');
   if (uEl) {
-    uEl.innerHTML = state.users
+    uEl.innerHTML = (state.users || [])
       .map(
         (u) => `
       <div class="list-row">
         <div>
           <strong>${u.name}</strong> (@${u.username})<br />
-          <small>Role: ${u.role.toUpperCase()} • PIN: ${u.pin}</small>
+          <small>Role: ${(u.role || '').toUpperCase()} • PIN: ${u.pin}</small>
         </div>
       </div>
     `
@@ -350,7 +367,7 @@ function renderAdmin() {
   }
   const aEl = qs('activityList');
   if (aEl) {
-    aEl.innerHTML = state.activity
+    aEl.innerHTML = (state.activity || [])
       .map(
         (a) => `
       <div class="list-row">
@@ -366,7 +383,7 @@ function renderAdmin() {
 }
 
 // ---------- FORMS ----------
-qs('entryDate') && (qs('entryDate').value = todayStr());
+if (qs('entryDate')) qs('entryDate').value = todayStr();
 
 qs('entryForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -387,7 +404,7 @@ qs('entryForm')?.addEventListener('submit', async (e) => {
       })
     });
     e.target.reset();
-    qs('entryDate').value = todayStr();
+    if (qs('entryDate')) qs('entryDate').value = todayStr();
     await loadState();
   } catch (err) {
     showToast(err.message);
