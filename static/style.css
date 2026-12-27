@@ -365,3 +365,49 @@ body.role-supervisor .admin-only { display: none !important; }
   .app-header, .bottom-nav, .fab, .export-row, .search-input, .filter-row, .login-screen { display: none !important; }
   .app-shell { max-width: 100%; box-shadow: none; display: block !important; }
 }
+/* ---------- WEEKLY WAGE & SATURDAY PAYMENT TABLE ---------- */
+.weekly-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  min-width: 720px;
+}
+
+.weekly-table th,
+.weekly-table td {
+  border: 1px solid #e2e8f0;
+  padding: 8px 6px;
+  text-align: center;
+}
+
+.weekly-table th {
+  background: #0f4c5c;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.weekly-table td:first-child {
+  text-align: left;
+  font-weight: 600;
+  background: #f8fafc;
+}
+
+.weekly-due-pos {
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.weekly-due-zero {
+  color: #16a34a;
+  font-weight: 700;
+}
+
+/* ---------- ROLE VISIBILITY ---------- */
+body.role-client .staff-only {
+  display: none !important;
+}
+
+body.role-admin .staff-only,
+body.role-supervisor .staff-only {
+  display: block;
+}
