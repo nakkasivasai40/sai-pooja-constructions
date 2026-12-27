@@ -510,12 +510,21 @@ function renderWorkers() {
   `).join('') : `<div class="empty-state">${t('noWorkers')}</div>`;
 }
 
-// ---------- DAILY ATTENDANCE ----------
+// ---------- DAILY ATTENDANCE (Admin & Supervisor ONLY; Hidden for Client) ----------
 function renderAttendance() {
+  const sec = document.getElementById('attendanceSection');
   const listEl = document.getElementById('attendanceList');
   const dateEl = document.getElementById('attendanceDate');
   const siteEl = document.getElementById('attendanceSite');
-  if (!listEl || !dateEl || !siteEl || !currentUser || currentUser.role === 'client') return;
+
+  // Client కి పూర్తిగా హైడ్ చేయండి
+  if (!canEdit()) {
+    if (sec) sec.style.display = 'none';
+    if (listEl) listEl.innerHTML = '';
+    return;
+  }
+  if (sec) sec.style.display = 'block';
+  if (!listEl || !dateEl || !siteEl) return;
 
   dateEl.value = attendanceDate;
   siteEl.innerHTML = state.sites.map(s => `<option value="${s.id}">${escapeHTML(s.name)}</option>`).join('');
@@ -527,10 +536,14 @@ function renderAttendance() {
   const pCount = siteDayAtt.filter(a => a.status === 'present').length;
   const hCount = siteDayAtt.filter(a => a.status === 'half').length;
   const aCount = siteDayAtt.filter(a => a.status === 'absent').length;
-  const badge = document.getElementById('attendanceSummaryBadge');
-  if (badge) badge.textContent = `${pCount}P / ${hCount}H / ${aCount}A`;
+  const oCount = siteDayAtt.filter(a => a.status === 'off').length;
+  const totalWage = siteDayAtt.reduce((sum, a) => sum + Number(a.wage || 0), 0);
 
-  const editable = canEdit();
+  const badge = document.getElementById('attendanceSummaryBadge');
+  if (badge) {
+    badge.textContent = `${pCount}P / ${hCount}H / ${aCount}A${oCount ? ` / ${oCount}O` : ''} • ₹${totalWage}`;
+  }
+
   listEl.innerHTML = state.workers.length ? state.workers.map(w => {
     const rec = dayAtt.find(a => a.workerId === w.id);
     const recSiteName = rec ? getSiteName(rec.siteId) : getSiteName(currentAttSite);
@@ -550,11 +563,11 @@ function renderAttendance() {
           </div>
         </div>
         <div class="att-row">
-          <button type="button" class="att-btn present ${st === 'present' ? 'active' : ''}" ${editable ? `onclick="setWorkerAttendance('${w.id}', 'present')"` : 'disabled'}>P</button>
-          <button type="button" class="att-btn half ${st === 'half' ? 'active' : ''}" ${editable ? `onclick="setWorkerAttendance('${w.id}', 'half')"` : 'disabled'}>H</button>
-          <button type="button" class="att-btn absent ${st === 'absent' ? 'active' : ''}" ${editable ? `onclick="setWorkerAttendance('${w.id}', 'absent')"` : 'disabled'}>A</button>
-          <button type="button" class="att-btn off ${st === 'off' ? 'active' : ''}" ${editable ? `onclick="setWorkerAttendance('${w.id}', 'off')"` : 'disabled'}>Off</button>
-          <input type="number" class="att-wage-input" id="attWage-${w.id}" placeholder="₹ Wage" value="${escapeHTML(wage)}" ${editable ? '' : 'disabled'} />
+          <button type="button" class="att-btn present ${st === 'present' ? 'active' : ''}" onclick="setWorkerAttendance('${w.id}', 'present')">P</button>
+          <button type="button" class="att-btn half ${st === 'half' ? 'active' : ''}" onclick="setWorkerAttendance('${w.id}', 'half')">H</button>
+          <button type="button" class="att-btn absent ${st === 'absent' ? 'active' : ''}" onclick="setWorkerAttendance('${w.id}', 'absent')">A</button>
+          <button type="button" class="att-btn off ${st === 'off' ? 'active' : ''}" onclick="setWorkerAttendance('${w.id}', 'off')">Off</button>
+          <input type="number" class="att-wage-input" id="attWage-${w.id}" placeholder="₹ Wage" value="${escapeHTML(wage)}" />
         </div>
       </div>
     `;
