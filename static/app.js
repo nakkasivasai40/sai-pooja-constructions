@@ -217,7 +217,7 @@ let currentUser = null;
 let activeSiteId = 'all';
 let selectedDate = todayISO();
 let attendanceDate = todayISO();
-let weeklyEndDate = getCurrentSaturdayISO();
+let summaryMonth = todayISO().slice(0, 7);
 let adminAttDateFilter = '';
 let adminAttMonthFilter = '';
 let adminAttSiteFilter = 'all';
@@ -228,25 +228,6 @@ let selectedUserWorkerType = 'none';
 
 function todayISO() {
   return new Date().toISOString().split('T')[0];
-}
-
-function getCurrentSaturdayISO() {
-  const d = new Date();
-  const day = d.getDay();
-  const diff = 6 - day;
-  d.setDate(d.getDate() + diff);
-  return d.toISOString().split('T')[0];
-}
-
-function getWeekDatesEndingOn(endIso) {
-  const end = new Date(endIso + 'T00:00:00');
-  const dates = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(end);
-    d.setDate(end.getDate() - i);
-    dates.push(d.toISOString().split('T')[0]);
-  }
-  return dates;
 }
 
 function canEdit() {
@@ -593,65 +574,106 @@ function renderAttendance() {
   }).join('') : `<div class="empty-state">${t('noWorkers')}</div>`;
 }
 
-// ---------- WEEKLY WAGE & SATURDAY PAYMENT TABLE ----------
-function renderWeeklyWageTable() {
-  const card = document.getElementById('weeklyWageCard');
-  const tbody = document.getElementById('weeklyWageTableBody');
-  const dateInput = document.getElementById('weeklyEndDate');
+// ---------- QUICK AUTO CALCULATOR ----------
+function runAutoCalculator() {
+  const mCount = Number(document.getElementById('calcMestriCount')?.value || 0);
+  const mRate = Number(document.getElementById('calcMestriRate')?.value || 0);
+  const kCount = Number(document.getElementById('calcKuliCount')?.value || 0);
+  const kRate = Number(document.getElementById('calcKuliRate')?.value || 0);
+  const days = Number(document.getElementById('calcDays')?.value || 0);
+
+  const mTotal = mCount * mRate * days;
+  const kTotal = kCount * kRate * days;
+  const grandTotal = mTotal + kTotal;
+
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = formatINR(val);
+  };
+  setTxt('calcMestriTotal', mTotal);
+  setTxt('calcKuliTotal', kTotal);
+  setTxt('calcGrandTotal', grandTotal);
+}
+
+// ---------- SITE-WISE MESTRI & KULI DAYS SUMMARY ----------
+function renderWorkerDaysSummary() {
+  const card = document.getElementById('workerDaysSummaryCard');
+  const tbody = document.getElementById('workerDaysSummaryBody');
+  const tfoot = document.getElementById('workerDaysSummaryFoot');
+  const monthInput = document.getElementById('summaryMonthPicker');
 
   if (!canEdit()) {
     if (card) card.style.display = 'none';
     return;
   }
   if (card) card.style.display = 'block';
-  if (!tbody || !dateInput) return;
+  if (!tbody || !monthInput) return;
 
-  if (!dateInput.value) dateInput.value = weeklyEndDate;
-  const dates = getWeekDatesEndingOn(weeklyEndDate);
-  const startStr = dates[0];
-  const endStr = dates[6];
+  if (!monthInput.value) monthInput.value = summaryMonth;
   const attList = state.attendance || [];
   const entriesList = state.entries || [];
 
-  tbody.innerHTML = (state.workers || []).map(w => {
-    let totalWage = 0;
-    const dayCells = dates.map(dt => {
-      const rec = attList.find(a =>
-        a.workerId === w.id &&
-        a.date === dt &&
-        (activeSiteId === 'all' || a.siteId === activeSiteId)
-      );
-      if (!rec) return '<td style="color:#94a3b8;">-</td>';
-      const wage = Number(rec.wage || 0);
-      totalWage += wage;
-      const code = rec.status === 'present' ? 'P' : rec.status === 'half' ? 'H' : rec.status === 'absent' ? 'A' : 'O';
-      return `<td><b>${code}</b><br><small>₹${wage}</small></td>`;
-    }).join('');
+  let sumFull = 0, sumHalf = 0, sumTotalDays = 0;
+  let sumWage = 0, sumPaid = 0, sumDue = 0;
 
-    const paidInWeek = entriesList
+  tbody.innerHTML = (state.workers || []).map(w => {
+    const records = attList.filter(a =>
+      a.workerId === w.id &&
+      (activeSiteId === 'all' || a.siteId === activeSiteId) &&
+      (!summaryMonth || String(a.date || '').startsWith(summaryMonth))
+    );
+
+    const fullDays = records.filter(a => a.status === 'present').length;
+    const halfDays = records.filter(a => a.status === 'half').length;
+    const totalDays = fullDays + (halfDays * 0.5);
+    const totalWage = records.reduce((s, a) => s + Number(a.wage || 0), 0);
+
+    const paid = entriesList
       .filter(e =>
         e.workerId === w.id &&
         e.entryType !== 'collection' &&
         e.status === 'paid' &&
-        e.date >= startStr &&
-        e.date <= endStr &&
-        (activeSiteId === 'all' || e.siteId === activeSiteId)
+        (activeSiteId === 'all' || e.siteId === activeSiteId) &&
+        (!summaryMonth || String(e.date || '').startsWith(summaryMonth))
       )
-      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      .reduce((s, e) => s + Number(e.amount || 0), 0);
 
-    const due = totalWage - paidInWeek;
-    const dueClass = due > 0 ? 'weekly-due-pos' : 'weekly-due-zero';
+    const due = totalWage - paid;
+
+    sumFull += fullDays;
+    sumHalf += halfDays;
+    sumTotalDays += totalDays;
+    sumWage += totalWage;
+    sumPaid += paid;
+    sumDue += due;
 
     return `
       <tr>
-        <td>${escapeHTML(getWorkerName(w))}<br><small style="color:#64748b;">${escapeHTML(getWorkerRole(w))}</small></td>
-        ${dayCells}
+        <td><b>${escapeHTML(getWorkerName(w))}</b></td>
+        <td>${escapeHTML(getWorkerRole(w))}</td>
+        <td style="color:#16a34a; font-weight:700;">${fullDays}</td>
+        <td style="color:#d97706; font-weight:700;">${halfDays}</td>
+        <td style="color:#0f4c5c; font-weight:800;">${totalDays}</td>
         <td><b>${formatINR(totalWage)}</b></td>
-        <td style="color:#16a34a;"><b>${formatINR(paidInWeek)}</b></td>
-        <td class="${dueClass}">${formatINR(due)}</td>
+        <td style="color:#16a34a;"><b>${formatINR(paid)}</b></td>
+        <td class="${due > 0 ? 'weekly-due-pos' : 'weekly-due-zero'}">${formatINR(due)}</td>
       </tr>
     `;
-  }).join('') || `<tr><td colspan="11">${t('noWorkers')}</td></tr>`;
+  }).join('') || `<tr><td colspan="8">${t('noWorkers')}</td></tr>`;
+
+  if (tfoot) {
+    tfoot.innerHTML = `
+      <tr>
+        <td colspan="2" style="text-align:right;">మొత్తం (Grand Total):</td>
+        <td>${sumFull}</td>
+        <td>${sumHalf}</td>
+        <td>${sumTotalDays}</td>
+        <td>${formatINR(sumWage)}</td>
+        <td style="color:#16a34a;">${formatINR(sumPaid)}</td>
+        <td class="${sumDue > 0 ? 'weekly-due-pos' : 'weekly-due-zero'}">${formatINR(sumDue)}</td>
+      </tr>
+    `;
+  }
 }
 
 function renderSites() {
@@ -868,7 +890,8 @@ function renderAll() {
   renderHome();
   renderWorkers();
   renderAttendance();
-  renderWeeklyWageTable();
+  renderWorkerDaysSummary();
+  runAutoCalculator();
   renderSites();
   renderSummary();
   renderHistory();
@@ -911,9 +934,10 @@ function closeModal(id) {
 function switchTab(tabName) {
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${tabName}`));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
-  if (tabName === 'workers') {
-    renderAttendance();
-    renderWeeklyWageTable();
+  if (tabName === 'workers') renderAttendance();
+  if (tabName === 'sites') {
+    renderWorkerDaysSummary();
+    runAutoCalculator();
   }
 }
 
@@ -1252,14 +1276,16 @@ document.getElementById('attendanceDate')?.addEventListener('change', e => {
 document.getElementById('attendanceSite')?.addEventListener('change', e => {
   activeSiteId = e.target.value;
   renderAttendance();
-  renderWeeklyWageTable();
+  renderWorkerDaysSummary();
 });
 
-document.getElementById('weeklyEndDate')?.addEventListener('change', e => {
-  if (e.target.value) {
-    weeklyEndDate = e.target.value;
-    renderWeeklyWageTable();
-  }
+document.getElementById('summaryMonthPicker')?.addEventListener('change', e => {
+  summaryMonth = e.target.value;
+  renderWorkerDaysSummary();
+});
+
+['calcMestriCount', 'calcMestriRate', 'calcKuliCount', 'calcKuliRate', 'calcDays'].forEach(id => {
+  document.getElementById(id)?.addEventListener('input', runAutoCalculator);
 });
 
 document.getElementById('adminAttDateFilter')?.addEventListener('change', e => {
