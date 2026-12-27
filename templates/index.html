@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sai Pooja Constructions</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0f4c5c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Sai Pooja" />
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <!-- LOGIN SCREEN -->
+  <div class="login-screen" id="loginScreen">
+    <div class="login-bg-overlay"></div>
+    <div class="login-card-wrap">
+      <div class="login-brand-row">
+        <div class="brand-logo sp-white">SP</div>
+        <div class="login-brand-text">
+          <h1>Sai Pooja Constructions</h1>
+          <p id="loginTagline">Site &amp; Expense Tracker | సైట్ &amp; ఖర్చుల ట్రాకర్</p>
+        </div>
+      </div>
+
+      <div class="login-lang-wrap">
+        <button class="lang-pill-btn" id="loginLangToggle" type="button" aria-label="Switch Language">
+          <span id="loginLangTe" class="active">తెలుగు</span>
+          <span class="sep">|</span>
+          <span id="loginLangEn">EN</span>
+        </button>
+      </div>
+
+      <div class="login-form-card">
+        <h2 id="loginHeading">లాగిన్ అవ్వండి (Login to Your Account)</h2>
+        <form id="loginForm">
+          <div class="form-group">
+            <label for="loginUsername" data-i18n="lblUsername">యూజర్ నేమ్ (Username)</label>
+            <input type="text" id="loginUsername" required autocomplete="username" placeholder="Username" />
+          </div>
+
+          <div class="form-group">
+            <label for="loginPin" data-i18n="lblPin">పిన్ / పాస్‌వర్డ్ (PIN / Password)</label>
+            <input type="password" id="loginPin" required autocomplete="current-password" placeholder="••••" />
+          </div>
+
+          <div id="loginError" class="login-error" style="display:none;"></div>
+          <button type="submit" class="btn-submit login-btn" data-i18n="btnLogin">లాగిన్ అవ్వండి (Login)</button>
+        </form>
+
+        <button type="button" class="forgot-pin-link" id="forgotPinBtn" data-i18n="forgotPin">
+          పాస్‌వర్డ్ మర్చిపోయారా? (Forgot PIN?)
+        </button>
+      </div>
+
+      <div class="login-bottom-footer">
+        Sai Pooja Constructions • Powered by PWA • v6.0
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div class="app-shell" id="appShell" style="display:none;">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-logo">SP</div>
+          <div>
+            <h1 id="brandTitle">Sai Pooja Constructions</h1>
+            <p class="subtitle" id="activeSiteLabel">Site Loading...</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="lang-toggle" id="langToggle" aria-label="Switch Language">
+            <span id="langTe" class="active">తెలుగు</span>
+            <span class="sep">|</span>
+            <span id="langEn">EN</span>
+          </button>
+          <button class="logout-btn" id="logoutBtn" title="Logout">⎋</button>
+        </div>
+      </div>
+
+      <div class="user-strip">
+        <span id="currentUserBadge">👤 User</span>
+        <span id="currentUserRoleTag" class="role-tag">ROLE</span>
+      </div>
+
+      <div class="site-bar">
+        <select id="siteSelect" aria-label="Select Site"></select>
+        <button class="btn-icon admin-only" id="quickAddSiteBtn" title="Add Site">+</button>
+      </div>
+    </header>
+
+    <main class="app-content">
+      <!-- TAB 1: HOME -->
+      <section id="tab-home" class="tab-panel active">
+        <div class="date-strip">
+          <button class="date-nav-btn" id="prevDayBtn" aria-label="Previous Day">&lsaquo;</button>
+          <div class="date-center">
+            <span id="dateDisplayText" class="date-text">Today</span>
+            <input type="date" id="datePicker" />
+          </div>
+          <button class="date-nav-btn" id="nextDayBtn" aria-label="Next Day">&rsaquo;</button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card primary">
+            <span class="kpi-label" data-i18n="dayTotal">ఈ రోజు ఖర్చు</span>
+            <strong class="kpi-value" id="dayTotalVal">₹0</strong>
+          </div>
+          <div class="kpi-card secondary">
+            <span class="kpi-label" data-i18n="weekTotal">వారం ఖర్చు (7 రోజులు)</span>
+            <strong class="kpi-value" id="weekTotalVal">₹0</strong>
+          </div>
+          <div class="kpi-card success">
+            <span class="kpi-label" data-i18n="paidTotal">చెల్లించినది (Paid)</span>
+            <strong class="kpi-value" id="dayPaidVal">₹0</strong>
+          </div>
+          <div class="kpi-card danger">
+            <span class="kpi-label" data-i18n="pendingTotal">బాకీ (Pending)</span>
+            <strong class="kpi-value" id="dayPendingVal">₹0</strong>
+          </div>
+        </div>
+
+        <div class="info-banner" id="siteAddressBanner"></div>
+
+        <div class="section-header">
+          <h2 data-i18n="dayEntries">ఈ రోజు ఎంట్రీలు</h2>
+          <span class="badge" id="dayEntryCount">0</span>
+        </div>
+        <div id="dayEntriesList" class="entry-list"></div>
+      </section>
+
+      <!-- TAB 2: WORKERS & ATTENDANCE -->
+      <section id="tab-workers" class="tab-panel">
+        <div class="section-header">
+          <h2 data-i18n="workersTitle">వర్కర్లు (మేస్త్రీ / కూలీలు)</h2>
+          <button class="btn-sm primary editor-only" id="openAddWorkerBtn" data-i18n="addWorker">+ వర్కర్</button>
+        </div>
+
+        <input
+          type="search"
+          id="workerSearch"
+          class="search-input"
+          data-i18n-placeholder="searchWorker"
+          placeholder="పేరు, పని లేదా అడ్రస్ వెతకండి..."
+        />
+
+        <div class="filter-pills" id="workerFilterPills">
+          <button class="pill active" data-filter="all" data-i18n="all">అన్నీ</button>
+          <button class="pill" data-filter="pending" data-i18n="pendingOnly">బాకీ ఉన్నవారు</button>
+          <button class="pill" data-filter="paid" data-i18n="paidOnly">క్లియర్ (Paid)</button>
+        </div>
+
+        <div id="workersList" class="card-list"></div>
+
+        <div class="panel-card staff-only" style="margin-top: 14px;">
+          <div class="section-header" style="margin-top: 0;">
+            <h3 data-i18n="attendanceTitle" style="margin: 0;">📅 రోజువారీ హాజరు (Attendance)</h3>
+            <span class="badge" id="attendanceSummaryBadge">0P / 0H / 0A</span>
+          </div>
+          <div class="form-row" style="margin-bottom: 10px;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label data-i18n="lblDate">తేదీ</label>
+              <input type="date" id="attendanceDate" />
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label data-i18n="lblSite">సైట్</label>
+              <select id="attendanceSite"></select>
+            </div>
+          </div>
+          <div id="attendanceList" class="card-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: SITES -->
+      <section id="tab-sites" class="tab-panel">
+        <div class="section-header">
+          <h2 data-i18n="sitesTitle">సైట్లు &amp; అడ్రస్‌లు</h2>
+          <button class="btn-sm primary admin-only" id="openAddSiteBtn" data-i18n="addSite">+ కొత్త సైట్</button>
+        </div>
+        <div id="sitesList" class="card-list"></div>
+      </section>
+
+      <!-- TAB 4: SUMMARY -->
+      <section id="tab-summary" class="tab-panel">
+        <div class="section-header">
+          <h2 data-i18n="summaryTitle">మొత్తం లెక్కల సారాంశం</h2>
+          <button class="btn-sm excel" id="exportExcelSummaryBtn">Excel (.xlsx)</button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card primary">
+            <span class="kpi-label" data-i18n="grandTotal">మొత్తం ఖర్చు</span>
+            <strong class="kpi-value" id="sumGrandTotal">₹0</strong>
+          </div>
+          <div class="kpi-card secondary">
+            <span class="kpi-label" data-i18n="totalEntries">మొత్తం ఎంట్రీలు</span>
+            <strong class="kpi-value" id="sumEntryCount">0</strong>
+          </div>
+          <div class="kpi-card success">
+            <span class="kpi-label" data-i18n="paidTotal">చెల్లించినది (Paid)</span>
+            <strong class="kpi-value" id="sumPaidTotal">₹0</strong>
+          </div>
+          <div class="kpi-card danger">
+            <span class="kpi-label" data-i18n="pendingTotal">బాకీ (Pending)</span>
+            <strong class="kpi-value" id="sumPendingTotal">₹0</strong>
+          </div>
+        </div>
+
+        <div class="panel-card staff-only" id="profitLossCard">
+          <h3>📈 Profit / Loss (Admin &amp; Supervisor)</h3>
+          <div id="profitLossList" class="card-list"></div>
+        </div>
+
+        <div class="panel-card">
+          <h3 data-i18n="categoryBreakdown">వర్గాల వారీగా ఖర్చు</h3>
+          <div id="categoryBars" class="bar-list"></div>
+        </div>
+
+        <div class="panel-card">
+          <h3 data-i18n="siteBreakdown">సైట్ల వారీగా ఖర్చు</h3>
+          <div id="siteBars" class="bar-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: HISTORY -->
+      <section id="tab-history" class="tab-panel">
+        <div class="section-header">
+          <h2 data-i18n="historyTitle">మొత్తం హిస్టరీ</h2>
+        </div>
+
+        <div class="export-row">
+          <button class="btn-sm excel" id="exportExcelBtn">Excel (.xlsx)</button>
+          <button class="btn-sm outline" id="exportCsvBtn">CSV</button>
+          <button class="btn-sm outline" id="printBtn" data-i18n="print">ప్రింట్</button>
+        </div>
+
+        <input
+          type="search"
+          id="historySearch"
+          class="search-input"
+          data-i18n-placeholder="searchHistory"
+          placeholder="ఐటమ్, వర్కర్, సైట్ వెతకండి..."
+        />
+
+        <div class="filter-row">
+          <select id="historyCategoryFilter">
+            <option value="all" data-i18n="allCategories">అన్ని వర్గాలు</option>
+            <option value="materials" data-i18n="catMaterials">మెటీరియల్స్</option>
+            <option value="labor" data-i18n="catLabor">కూలీల ఖర్చులు</option>
+            <option value="other" data-i18n="catOther">ఇతర ఖర్చులు</option>
+          </select>
+          <select id="historyStatusFilter">
+            <option value="all" data-i18n="allStatus">అన్నీ (Paid/Pending)</option>
+            <option value="paid" data-i18n="statusPaid">చెల్లించాము (Paid)</option>
+            <option value="pending" data-i18n="statusPending">బాకీ (Pending)</option>
+          </select>
+        </div>
+
+        <div id="historyList" class="entry-list"></div>
+      </section>
+
+      <!-- TAB 6: ADMIN -->
+      <section id="tab-users" class="tab-panel admin-only">
+        <div class="panel-card excel-sync-card">
+          <div class="section-header" style="margin-top: 0;">
+            <h3 data-i18n="excelSyncTitle" style="margin: 0;">📊 Live Sync &amp; Excel Backup</h3>
+            <span class="badge" style="background: var(--excel);" id="syncBadge">LIVE</span>
+          </div>
+          <p class="sync-desc" data-i18n="excelSyncDesc">
+            అన్ని ఫోన్లలో ఒకే డేటాబేస్ లైవ్‌గా సింక్ అవుతుంది.
+          </p>
+          <div class="sync-actions">
+            <button type="button" class="btn-sm excel full-width" id="adminExportFullExcelBtn" data-i18n="btnExportFullExcel">
+              ⬇ Download Full Excel (.xlsx)
+            </button>
+            <button type="button" class="btn-sm outline full-width" id="adminExportCredsBtn">
+              🔐 Download Credentials Excel (Admin Only)
+            </button>
+            <label class="btn-sm primary full-width file-btn" for="adminImportExcelInput" data-i18n="btnImportExcel">
+              ⬆ Import Excel to Live DB (.xlsx)
+            </label>
+            <input type="file" id="adminImportExcelInput" accept=".xlsx,.xls" style="display:none;" />
+          </div>
+        </div>
+
+        <div class="section-header">
+          <h2 id="adminAttTitle">📅 అటెండెన్స్ రిపోర్ట్ (Admin)</h2>
+          <span class="badge" id="adminAttCount">0</span>
+        </div>
+        <div class="filter-row" style="margin-bottom: 10px;">
+          <input type="date" id="adminAttDateFilter" class="search-input" style="margin-bottom: 0;" />
+          <input type="month" id="adminAttMonthFilter" class="search-input" style="margin-bottom: 0;" />
+        </div>
+        <div class="form-group" style="margin-bottom: 10px;">
+          <select id="adminAttSiteFilter"></select>
+        </div>
+        <div id="adminAttendanceList" class="card-list" style="margin-bottom: 16px;"></div>
+
+        <div class="section-header">
+          <h2 data-i18n="activityTitle">అప్‌డేట్ హిస్టరీ (Activity Log)</h2>
+          <button class="btn-sm outline" id="refreshActivityBtn">↻</button>
+        </div>
+        <div id="activityLogList" class="card-list" style="margin-bottom: 16px;"></div>
+
+        <div class="section-header">
+          <h2 data-i18n="usersTitle">లాగిన్ అకౌంట్లు (Users)</h2>
+          <button class="btn-sm primary" id="openAddUserBtn" data-i18n="addUser">+ కొత్త యూజర్</button>
+        </div>
+        <div id="usersList" class="card-list"></div>
+      </section>
+    </main>
+
+    <button class="fab editor-only" id="fabAddEntry" aria-label="Add Expense">
+      <span>+</span>
+      <span class="fab-label" data-i18n="addEntry">ఖర్చు</span>
+    </button>
+
+    <nav class="bottom-nav" id="bottomNav">
+      <button class="nav-btn active" data-tab="home">
+        <span class="nav-icon">🏠</span>
+        <span data-i18n="navHome">హోమ్</span>
+      </button>
+      <button class="nav-btn" data-tab="workers">
+        <span class="nav-icon">👷</span>
+        <span data-i18n="navWorkers">వర్కర్లు</span>
+      </button>
+      <button class="nav-btn" data-tab="sites">
+        <span class="nav-icon">📍</span>
+        <span data-i18n="navSites">సైట్లు</span>
+      </button>
+      <button class="nav-btn" data-tab="summary">
+        <span class="nav-icon">📊</span>
+        <span data-i18n="navSummary">సారాంశం</span>
+      </button>
+      <button class="nav-btn" data-tab="history">
+        <span class="nav-icon">📋</span>
+        <span data-i18n="navHistory">హిస్టరీ</span>
+      </button>
+      <button class="nav-btn admin-only" data-tab="users">
+        <span class="nav-icon">🔑</span>
+        <span data-i18n="navUsers">అడ్మిన్</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: ADD / EDIT ENTRY -->
+  <div class="modal-backdrop" id="entryModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="entryModalTitle" data-i18n="newEntryTitle">కొత్త ఖర్చు నమోదు</h3>
+        <button class="close-btn" data-close="entryModal">&times;</button>
+      </div>
+      <form id="entryForm">
+        <input type="hidden" id="entryId" />
+        <div class="form-row">
+          <div class="form-group">
+            <label data-i18n="lblDate">తేదీ</label>
+            <input type="date" id="entryDate" required />
+          </div>
+          <div class="form-group">
+            <label data-i18n="lblSite">సైట్</label>
+            <select id="entrySite" required></select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>ఎంట్రీ రకం (Entry Type)</label>
+          <select id="entryType">
+            <option value="expense">Expense (ఖర్చు)</option>
+            <option value="collection">Client Collection (వచ్చిన డబ్బు)</option>
+          </select>
+        </div>
+        <div class="cat-tabs" id="entryCatTabs">
+          <button type="button" class="cat-tab active" data-cat="labor" data-i18n="catLabor">కూలీలు</button>
+          <button type="button" class="cat-tab" data-cat="materials" data-i18n="catMaterials">మెటీరియల్స్</button>
+          <button type="button" class="cat-tab" data-cat="other" data-i18n="catOther">ఇతర ఖర్చులు</button>
+        </div>
+        <div class="chip-grid" id="itemChips"></div>
+        <input type="hidden" id="entryItemKey" />
+        <div class="form-group">
+          <label data-i18n="lblItemNote">ఐటమ్ / వివరాలు</label>
+          <input type="text" id="entryItemLabel" required />
+        </div>
+        <div class="form-group">
+          <label data-i18n="lblWorker">వర్కర్ (మేస్త్రీ / కూలీ)</label>
+          <select id="entryWorker"></select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label data-i18n="lblAmount">మొత్తం (₹)</label>
+            <input type="number" id="entryAmount" min="1" step="any" required placeholder="0" class="amount-input" />
+          </div>
+          <div class="form-group">
+            <label data-i18n="lblQty">పరిమాణం / రోజులు</label>
+            <input type="text" id="entryQty" placeholder="e.g. 50 bags" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label data-i18n="lblStatus">చెల్లింపు స్టేటస్</label>
+          <div class="status-toggle">
+            <button type="button" class="status-btn active paid" data-status="paid" data-i18n="statusPaidBtn">డబ్బులు ఇచ్చాము (Paid)</button>
+            <button type="button" class="status-btn pending" data-status="pending" data-i18n="statusPendingBtn">బాకీ (Pending)</button>
+          </div>
+          <input type="hidden" id="entryStatus" value="paid" />
+        </div>
+        <div class="form-group">
+          <label data-i18n="lblAddressNote">అడ్రస్ / గమనిక</label>
+          <input type="text" id="entryNotes" />
+        </div>
+        <button type="submit" class="btn-submit" data-i18n="saveEntry">సేవ్ చేయండి</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT WORKER -->
+  <div class="modal-backdrop" id="workerModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="workerModalTitle" data-i18n="addWorkerTitle">కొత్త వర్కర్ వివరాలు</h3>
+        <button class="close-btn" data-close="workerModal">&times;</button>
+      </div>
+      <form id="workerForm">
+        <input type="hidden" id="workerId" />
+        <div class="form-group">
+          <label data-i18n="lblWorkerName">పేరు (English)</label>
+          <input type="text" id="workerName" required />
+        </div>
+        <div class="form-group">
+          <label data-i18n="lblWorkerNameTe">పేరు (తెలుగులో - Optional)</label>
+          <input type="text" id="workerNameTe" />
+        </div>
+        <div class="form-group">
+          <label data-i18n="lblWorkerRole">పని రకం (English)</label>
+          <input type="text" id="workerRole" required placeholder="e.g. Helpers / Centering / Electrician / Plumber" />
+        </div>
+        <div class="form-group">
+          <label data-i18n="lblWorkerRoleTe">పని రకం (తెలుగులో - Optional)</label>
+          <input type="text" id="workerRoleTe" placeholder="ఉదా: కూలీలు / సెంట్రింగ్ / ఎలక్ట్రీషియన్ / ప్లంబర్" />
+        </div>
+        <div class="form-group">
+          <label data-i18n="lblPhone">ఫోన్ నంబర్</label>
+          <input type="tel" id="workerPhone" />
+        </div>
+        <div class="form-group">
+          <label data-i18n="lblAddress">అడ్రస్ (English)</label>
+          <input type="text" id="workerAddress" required />
+        </div>
+        <div class="form-group">
+          <label data-i18n="lblAddressTe">అడ్రస్ (తెలుగులో - Optional)</label>
+          <input type="text" id="workerAddressTe" />
+        </div>
+        <button type="submit" class="btn-submit" data-i18n="saveWorker">వర్కర్‌ను సేవ్ చేయండి</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: WORKER LEDGER -->
+  <div class="modal-backdrop" id="workerLedgerModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="ledgerWorkerName">Worker Ledger</h3>
+        <button class="close-btn" data-close="workerLedgerModal">&times;</button>
+      </div>
+      <div id="ledgerWorkerMeta" class="ledger-meta"></div>
+      <div class="kpi-grid two-col" id="ledgerStats"></div>
+      <button class="btn-sm primary full-width editor-only" id="markAllWorkerPaidBtn" data-i18n="markAllPaid">అన్నీ Paid గా మార్చండి</button>
+      <div id="ledgerEntriesList" class="entry-list" style="margin-top: 12px;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD SITE -->
+  <div class="modal-backdrop" id="siteModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 data-i18n="addSiteTitle">కొత్త సైట్ వివరాలు</h3>
+        <button class="close-btn" data-close="siteModal">&times;</button>
+      </div>
+      <form id="siteForm">
+        <div class="form-group">
+          <label data-i18n="lblSiteName">సైట్ పేరు</label>
+          <input type="text" id="siteName" required />
+        </div>
+        <div class="form-group">
+          <label data-i18n="lblOwnerName">ఓనర్ పేరు</label>
+          <input type="text" id="siteOwner" />
+        </div>
+        <div class="form-group">
+          <label data-i18n="lblAddress">పూర్తి అడ్రస్</label>
+          <input type="text" id="siteAddress" required />
+        </div>
+        <div class="form-group">
+          <label data-i18n="lblBudget">బడ్జెట్ (₹) - ఐచ్ఛికం</label>
+          <input type="number" id="siteBudget" min="0" />
+        </div>
+        <div class="form-group">
+          <label>Client Billing (₹)</label>
+          <input type="number" id="siteBilling" min="0" />
+        </div>
+        <button type="submit" class="btn-submit" data-i18n="saveSite">సైట్‌ను సేవ్ చేయండి</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD USER -->
+  <div class="modal-backdrop" id="userModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 data-i18n="addUserTitle">కొత్త లాగిన్ అకౌంట్</h3>
+        <button class="close-btn" data-close="userModal">&times;</button>
+      </div>
+      <form id="userForm">
+        <div class="form-group">
+          <label data-i18n="lblFullName">పూర్తి పేరు</label>
+          <input type="text" id="userFullName" required />
+        </div>
+        <div class="form-group">
+          <label data-i18n="lblUsername">యూజర్ నేమ్ (Username)</label>
+          <input type="text" id="userUsername" required />
+        </div>
+        <div class="form-group">
+          <label data-i18n="lblPin">పిన్ / పాస్‌వర్డ్</label>
+          <input type="text" id="userPin" required />
+        </div>
+        <div class="form-group">
+          <label data-i18n="lblRole">రోల్ (Role)</label>
+          <select id="userRole" required>
+            <option value="admin">Admin (Full Control + Activity Log)</option>
+            <option value="supervisor">Supervisor (Assigned Site + Profit/Loss)</option>
+            <option value="client">Client (Read Only + Excel)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Assigned Site (Supervisor / Client)</label>
+          <select id="userAssignedSite"></select>
+        </div>
+        <div class="form-group">
+          <label id="lblUserWorkerType">వర్కర్ రకం (Worker Type Toggle)</label>
+          <div class="worker-type-toggles" id="userWorkerTypeToggles">
+            <button type="button" class="worker-type-btn active" data-type="none" data-te="సాధారణ యూజర్" data-en="General User">సాధారణ యూజర్</button>
+            <button type="button" class="worker-type-btn" data-type="mason" data-te="మేస్త్రీ" data-en="Mason">మేస్త్రీ</button>
+            <button type="button" class="worker-type-btn" data-type="helpers" data-te="కూలీలు" data-en="Helpers">కూలీలు</button>
+            <button type="button" class="worker-type-btn" data-type="centering" data-te="సెంట్రింగ్" data-en="Centering">సెంట్రింగ్</button>
+            <button type="button" class="worker-type-btn" data-type="electrician" data-te="ఎలక్ట్రీషియన్" data-en="Electrician">ఎలక్ట్రీషియన్</button>
+            <button type="button" class="worker-type-btn" data-type="plumber" data-te="ప్లంబర్" data-en="Plumber">ప్లంబర్</button>
+          </div>
+          <input type="hidden" id="userWorkerType" value="none" />
+        </div>
+        <div class="form-group" id="syncWorkerRow" style="display:none;">
+          <label class="switch-label">
+            <input type="checkbox" id="syncWorkerCheckbox" checked />
+            <span id="lblSyncWorker">వర్కర్స్ లిస్ట్‌లో కూడా ఆటోమేటిక్‌గా యాడ్ చేయండి</span>
+          </label>
+        </div>
+        <button type="submit" class="btn-submit" data-i18n="saveUser">యూజర్‌ను సేవ్ చేయండి</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT ATTENDANCE -->
+  <div class="modal-backdrop" id="attendanceEditModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="attEditTitle">అటెండెన్స్ ఎడిట్ (Site / Status)</h3>
+        <button class="close-btn" data-close="attendanceEditModal">&times;</button>
+      </div>
+      <form id="attendanceEditForm">
+        <input type="hidden" id="attEditId" />
+        <input type="hidden" id="attEditWorkerId" />
+        <div class="form-group">
+          <label>తేదీ (Date)</label>
+          <input type="date" id="attEditDate" required />
+        </div>
+        <div class="form-group">
+          <label>సైట్ (Site)</label>
+          <select id="attEditSite" required></select>
+        </div>
+        <div class="form-group">
+          <label>స్టేటస్ (Status)</label>
+          <select id="attEditStatus" required>
+            <option value="present">Present (P) — హాజరు</option>
+            <option value="absent">Absent (A) — గైర్హాజరు</option>
+            <option value="off">Off (O) — సెలవు / ఆఫ్</option>
+            <option value="half">Half Day (H) — సగం రోజు</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>కూలీ (₹ Wage)</label>
+          <input type="number" id="attEditWage" min="0" step="any" />
+        </div>
+        <button type="submit" class="btn-submit">సేవ్ చేయండి</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
