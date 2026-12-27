@@ -217,6 +217,7 @@ let currentUser = null;
 let activeSiteId = 'all';
 let selectedDate = todayISO();
 let attendanceDate = todayISO();
+let weeklyEndDate = getCurrentSaturdayISO();
 let adminAttDateFilter = '';
 let adminAttMonthFilter = '';
 let adminAttSiteFilter = 'all';
@@ -227,6 +228,25 @@ let selectedUserWorkerType = 'none';
 
 function todayISO() {
   return new Date().toISOString().split('T')[0];
+}
+
+function getCurrentSaturdayISO() {
+  const d = new Date();
+  const day = d.getDay();
+  const diff = 6 - day;
+  d.setDate(d.getDate() + diff);
+  return d.toISOString().split('T')[0];
+}
+
+function getWeekDatesEndingOn(endIso) {
+  const end = new Date(endIso + 'T00:00:00');
+  const dates = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(end);
+    d.setDate(end.getDate() - i);
+    dates.push(d.toISOString().split('T')[0]);
+  }
+  return dates;
 }
 
 function canEdit() {
@@ -517,7 +537,6 @@ function renderAttendance() {
   const dateEl = document.getElementById('attendanceDate');
   const siteEl = document.getElementById('attendanceSite');
 
-  // Client కి పూర్తిగా హైడ్ చేయండి
   if (!canEdit()) {
     if (sec) sec.style.display = 'none';
     if (listEl) listEl.innerHTML = '';
@@ -572,6 +591,67 @@ function renderAttendance() {
       </div>
     `;
   }).join('') : `<div class="empty-state">${t('noWorkers')}</div>`;
+}
+
+// ---------- WEEKLY WAGE & SATURDAY PAYMENT TABLE ----------
+function renderWeeklyWageTable() {
+  const card = document.getElementById('weeklyWageCard');
+  const tbody = document.getElementById('weeklyWageTableBody');
+  const dateInput = document.getElementById('weeklyEndDate');
+
+  if (!canEdit()) {
+    if (card) card.style.display = 'none';
+    return;
+  }
+  if (card) card.style.display = 'block';
+  if (!tbody || !dateInput) return;
+
+  if (!dateInput.value) dateInput.value = weeklyEndDate;
+  const dates = getWeekDatesEndingOn(weeklyEndDate);
+  const startStr = dates[0];
+  const endStr = dates[6];
+  const attList = state.attendance || [];
+  const entriesList = state.entries || [];
+
+  tbody.innerHTML = (state.workers || []).map(w => {
+    let totalWage = 0;
+    const dayCells = dates.map(dt => {
+      const rec = attList.find(a =>
+        a.workerId === w.id &&
+        a.date === dt &&
+        (activeSiteId === 'all' || a.siteId === activeSiteId)
+      );
+      if (!rec) return '<td style="color:#94a3b8;">-</td>';
+      const wage = Number(rec.wage || 0);
+      totalWage += wage;
+      const code = rec.status === 'present' ? 'P' : rec.status === 'half' ? 'H' : rec.status === 'absent' ? 'A' : 'O';
+      return `<td><b>${code}</b><br><small>₹${wage}</small></td>`;
+    }).join('');
+
+    const paidInWeek = entriesList
+      .filter(e =>
+        e.workerId === w.id &&
+        e.entryType !== 'collection' &&
+        e.status === 'paid' &&
+        e.date >= startStr &&
+        e.date <= endStr &&
+        (activeSiteId === 'all' || e.siteId === activeSiteId)
+      )
+      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+
+    const due = totalWage - paidInWeek;
+    const dueClass = due > 0 ? 'weekly-due-pos' : 'weekly-due-zero';
+
+    return `
+      <tr>
+        <td>${escapeHTML(getWorkerName(w))}<br><small style="color:#64748b;">${escapeHTML(getWorkerRole(w))}</small></td>
+        ${dayCells}
+        <td><b>${formatINR(totalWage)}</b></td>
+        <td style="color:#16a34a;"><b>${formatINR(paidInWeek)}</b></td>
+        <td class="${dueClass}">${formatINR(due)}</td>
+      </tr>
+    `;
+  }).join('') || `<tr><td colspan="11">${t('noWorkers')}</td></tr>`;
 }
 
 function renderSites() {
@@ -788,6 +868,7 @@ function renderAll() {
   renderHome();
   renderWorkers();
   renderAttendance();
+  renderWeeklyWageTable();
   renderSites();
   renderSummary();
   renderHistory();
@@ -830,7 +911,10 @@ function closeModal(id) {
 function switchTab(tabName) {
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${tabName}`));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
-  if (tabName === 'workers') renderAttendance();
+  if (tabName === 'workers') {
+    renderAttendance();
+    renderWeeklyWageTable();
+  }
 }
 
 // GLOBAL WINDOW HANDLERS
@@ -1168,6 +1252,14 @@ document.getElementById('attendanceDate')?.addEventListener('change', e => {
 document.getElementById('attendanceSite')?.addEventListener('change', e => {
   activeSiteId = e.target.value;
   renderAttendance();
+  renderWeeklyWageTable();
+});
+
+document.getElementById('weeklyEndDate')?.addEventListener('change', e => {
+  if (e.target.value) {
+    weeklyEndDate = e.target.value;
+    renderWeeklyWageTable();
+  }
 });
 
 document.getElementById('adminAttDateFilter')?.addEventListener('change', e => {
