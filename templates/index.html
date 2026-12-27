@@ -10,6 +10,38 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Sai Pooja" />
   <link rel="stylesheet" href="/static/style.css" />
+  <style>
+    .weekly-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      min-width: 720px;
+    }
+    .weekly-table th,
+    .weekly-table td {
+      border: 1px solid #e2e8f0;
+      padding: 8px 6px;
+      text-align: center;
+    }
+    .weekly-table th {
+      background: #0f4c5c;
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .weekly-table td:first-child {
+      text-align: left;
+      font-weight: 600;
+      background: #f8fafc;
+    }
+    .weekly-due-pos {
+      color: #dc2626;
+      font-weight: 700;
+    }
+    .weekly-due-zero {
+      color: #16a34a;
+      font-weight: 700;
+    }
+  </style>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -156,7 +188,8 @@
 
         <div id="workersList" class="card-list"></div>
 
-        <div class="panel-card staff-only" style="margin-top: 14px;">
+        <!-- DAILY ATTENDANCE (Admin & Supervisor మాత్రమే) -->
+        <div class="panel-card staff-only" id="attendanceSection" style="margin-top: 14px;">
           <div class="section-header" style="margin-top: 0;">
             <h3 data-i18n="attendanceTitle" style="margin: 0;">📅 రోజువారీ హాజరు (Attendance)</h3>
             <span class="badge" id="attendanceSummaryBadge">0P / 0H / 0A</span>
@@ -172,6 +205,34 @@
             </div>
           </div>
           <div id="attendanceList" class="card-list"></div>
+        </div>
+
+        <!-- WEEKLY WAGE & SATURDAY PAYMENT TABLE (Admin & Supervisor మాత్రమే) -->
+        <div class="panel-card staff-only" id="weeklyWageCard" style="margin-top: 16px;">
+          <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:0;">
+            <h3 style="margin:0;">📊 వారం కూలీ &amp; శనివారం పేమెంట్ టేబుల్</h3>
+            <input type="date" id="weeklyEndDate" title="Saturday / End Date" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px;" />
+          </div>
+          <div style="overflow-x:auto; margin-top:10px;">
+            <table class="weekly-table" id="weeklyWageTable">
+              <thead>
+                <tr>
+                  <th>వర్కర్ పేరు</th>
+                  <th>ఆది</th>
+                  <th>సోమ</th>
+                  <th>మంగళ</th>
+                  <th>బుధ</th>
+                  <th>గురు</th>
+                  <th>శుక్ర</th>
+                  <th>శని</th>
+                  <th>మొత్తం కూలీ</th>
+                  <th>ఇచ్చినది (Paid)</th>
+                  <th>శనివారం బాకీ (Due)</th>
+                </tr>
+              </thead>
+              <tbody id="weeklyWageTableBody"></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
