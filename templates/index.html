@@ -9,6 +9,189 @@
   <link rel="stylesheet" href="/static/style.css" />
   <style>
     .hidden { display: none !important; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* ---------- LOGIN SCREEN (EXACT PHOTO DESIGN) ---------- */
+    .login-screen {
+      min-height: 100vh;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background-color: #dbe4e8;
+      background-image: url('/static/bg.jpg'); /* మీ static ఫోల్డర్‌లోని ఇంటి ఫోటో పేరు ఇక్కడ ఇవ్వండి */
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      box-sizing: border-box;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 390px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      border-radius: 24px;
+      padding: 28px 26px 22px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
+      box-sizing: border-box;
+      text-align: center;
+    }
+
+    .login-brand {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 12px;
+      margin-bottom: 16px;
+      text-align: left;
+    }
+
+    .login-brand .brand-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: #0f4c5c;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 10px rgba(15, 76, 92, 0.25);
+    }
+
+    .login-brand h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.2;
+    }
+
+    .login-brand p {
+      margin: 3px 0 0;
+      font-size: 11px;
+      color: #64748b;
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      background: rgba(226, 232, 240, 0.7);
+      border-radius: 999px;
+      padding: 3px;
+      margin-bottom: 18px;
+    }
+
+    .lang-btn {
+      border: none;
+      background: transparent;
+      padding: 5px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .lang-btn.active {
+      background: #0f4c5c;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 76, 92, 0.25);
+    }
+
+    .login-heading {
+      font-size: 16px;
+      font-weight: 700;
+      color: #1e293b;
+      margin: 0 0 16px;
+      text-align: center;
+    }
+
+    .login-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: left;
+    }
+
+    .login-form label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      margin-top: 2px;
+    }
+
+    .login-form input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 14px;
+      color: #0f172a;
+      background: rgba(255, 255, 255, 0.92);
+      box-sizing: border-box;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    .login-form input:focus {
+      border-color: #0f4c5c;
+      background: #ffffff;
+    }
+
+    .login-submit {
+      width: 100%;
+      margin-top: 10px;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2d6a78, #0f4c5c);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(15, 76, 92, 0.28);
+    }
+
+    .forgot-link {
+      display: inline-block;
+      margin-top: 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #0f4c5c;
+      background: none;
+      border: none;
+      cursor: pointer;
+    }
+
+    .login-footer {
+      margin-top: 14px;
+      font-size: 10px;
+      color: #64748b;
+    }
+
+    .error-msg {
+      background: #fee2e2;
+      color: #b91c1c;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      text-align: center;
+      margin-top: 4px;
+    }
+
+    /* ---------- ATTENDANCE CARD ---------- */
     .attendance-card {
       background: #ffffff;
       border: 1px solid #e2e8f0;
@@ -87,6 +270,7 @@
       cursor: pointer;
       font-size: 13px;
     }
+
     body.role-client .staff-only { display: none !important; }
     body.role-client .admin-only,
     body.role-supervisor .admin-only { display: none !important; }
@@ -96,21 +280,37 @@
   <!-- LOGIN SCREEN -->
   <div id="loginScreen" class="login-screen">
     <div class="login-card">
-      <div class="brand">
+      <div class="login-brand">
         <span class="brand-badge">SP</span>
         <div>
           <h2>Sai Pooja Constructions</h2>
-          <p>Site &amp; Expense Tracker | సైట్ &amp; ఖర్చుల ట్రాకర్</p>
+          <p id="loginSubtitle">Site &amp; Expense Tracker | సైట్ &amp; ఖర్చుల ట్రాకర్</p>
         </div>
       </div>
-      <form id="loginForm">
-        <label>Username / యూజర్ నేమ్</label>
+
+      <div class="lang-toggle">
+        <button type="button" class="lang-btn" data-lang="te">తెలుగు</button>
+        <button type="button" class="lang-btn active" data-lang="en">EN</button>
+      </div>
+
+      <h3 class="login-heading" id="loginHeading">Login to Your Account</h3>
+
+      <form id="loginForm" class="login-form">
+        <label id="labelUsername">Username</label>
         <input id="loginUsername" type="text" placeholder="Username" required autocomplete="username" />
-        <label>PIN / Password</label>
+
+        <label id="labelPin">PIN / Password</label>
         <input id="loginPin" type="password" placeholder="••••" required autocomplete="current-password" />
-        <button type="submit" class="btn-primary">Login / లాగిన్</button>
+
+        <button type="submit" class="login-submit" id="btnLoginSubmit">Login</button>
         <div id="loginError" class="error-msg hidden"></div>
       </form>
+
+      <button type="button" class="forgot-link" id="forgotPinBtn">Forgot PIN?</button>
+
+      <div class="login-footer">
+        Sai Pooja Constructions • Powered by PWA • v6.0
+      </div>
     </div>
   </div>
 
@@ -266,6 +466,24 @@
 
   <script src="/static/app.js"></script>
   <script>
+    // Language toggle for login card
+    document.querySelectorAll('.lang-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const te = btn.dataset.lang === 'te';
+        document.getElementById('loginHeading').textContent = te ? 'లాగిన్ అవ్వండి' : 'Login to Your Account';
+        document.getElementById('labelUsername').textContent = te ? 'యూజర్ నేమ్' : 'Username';
+        document.getElementById('labelPin').textContent = te ? 'పిన్ / పాస్‌వర్డ్' : 'PIN / Password';
+        document.getElementById('btnLoginSubmit').textContent = te ? 'లాగిన్ అవ్వండి' : 'Login';
+        document.getElementById('forgotPinBtn').textContent = te ? 'పాస్‌వర్డ్ మర్చిపోయారా?' : 'Forgot PIN?';
+      });
+    });
+
+    document.getElementById('forgotPinBtn')?.addEventListener('click', () => {
+      alert('Please contact the Admin to reset your PIN / పాస్‌వర్డ్ రీసెట్ కోసం అడ్మిన్‌ను సంప్రదించండి.');
+    });
+
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js').catch(() => {});
