@@ -1,5 +1,5 @@
 // Sai Pooja Constructions v6 — Complete app.js
-// Features: Workers Attendance -> Auto Calculator Live Link + Weekly Total Click View + Paid/Unpaid in Tables + Activity Log Edit + Worker Total Days + Inline Auto-Calc + Camera
+// Features: Modal Auto-Calc Labor Amount + Weekly Labor Summary + Workers Attendance -> Auto Calculator Live Link + Weekly Total Click View + Paid/Unpaid in Tables + Activity Log Edit + Worker Total Days + Inline Auto-Calc + Camera
 const LANG_KEY = 'sai_pooja_lang';
 
 const I18N = {
@@ -651,10 +651,9 @@ function syncAutoCalculatorFromWorkers() {
     else kuliDays += dayVal;
   });
 
-  // Auto-fill Quick Auto Calculator inputs from Workers attendance
   mCountEl.value = mestriDays;
   kCountEl.value = kuliDays;
-  daysEl.value = 1; // Already total person-days kabatti days = 1
+  daysEl.value = 1;
 
   const mRate = Number(mRateEl?.value || 1000);
   const kRate = Number(kRateEl?.value || 600);
@@ -714,7 +713,6 @@ function renderWorkerDaysSummary() {
     (!summaryMonth || String(a.date || '').startsWith(summaryMonth))
   );
 
-  // Single Site -> Date-wise rows | All Sites -> Site-wise rows
   const groups = {};
   filteredAtt.forEach(a => {
     const key = activeSiteId === 'all' ? a.siteId : a.date;
@@ -742,7 +740,6 @@ function renderWorkerDaysSummary() {
     groups[key].amount += Number(a.wage || 0);
   });
 
-  // Add Expense Entry లో లేదా Quick Add లో సేవ్ చేసిన Labor ఎంట్రీలను కూడా కలపడం
   const laborEntries = entriesList.filter(e =>
     e.entryType !== 'collection' &&
     e.category === 'labor' &&
@@ -1326,6 +1323,76 @@ function renderAll() {
   renderUsersAndActivity();
 }
 
+// ---------- NEW: WEEKLY LABOR SUMMARY INSIDE ADD EXPENSE MODAL ----------
+function updateModalWeeklyLaborSummary() {
+  const box = document.getElementById('modalWeeklyLaborBox');
+  if (!box) return;
+
+  if (activeCat !== 'labor') {
+    box.style.display = 'none';
+    return;
+  }
+  box.style.display = 'block';
+
+  const siteId = document.getElementById('entrySite')?.value || activeSiteId;
+  const refDate = document.getElementById('entryDate')?.value || selectedDate || todayISO();
+
+  const end = new Date(refDate + 'T00:00:00');
+  const start = new Date(end);
+  start.setDate(start.getDate() - 6);
+  const startStr = start.toISOString().split('T')[0];
+
+  const weeklyLabor = (state.entries || []).filter(e =>
+    e.entryType !== 'collection' &&
+    e.category === 'labor' &&
+    (siteId === 'all' || e.siteId === siteId) &&
+    e.date >= startStr && e.date <= refDate
+  );
+
+  const total = weeklyLabor.reduce((s, e) => s + Number(e.amount || 0), 0);
+  const paid = weeklyLabor.filter(e => e.status === 'paid').reduce((s, e) => s + Number(e.amount || 0), 0);
+  const due = weeklyLabor.filter(e => e.status === 'pending').reduce((s, e) => s + Number(e.amount || 0), 0);
+
+  const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = formatINR(val); };
+  setTxt('modalLaborWeekTotal', total);
+  setTxt('modalLaborWeekPaid', paid);
+  setTxt('modalLaborWeekDue', due);
+}
+
+// ---------- NEW: AUTO-CALCULATE AMOUNT FROM QUICK CALCULATOR RATES + QTY/DAYS ----------
+function autoCalcModalLaborAmount() {
+  if (activeCat !== 'labor') return;
+
+  const qtyRaw = String(document.getElementById('entryQty')?.value || '').trim();
+  const days = parseFloat(qtyRaw);
+  if (!days || days <= 0) return;
+
+  const itemKey = String(document.getElementById('entryItemKey')?.value || '').toLowerCase();
+  const itemLabel = String(document.getElementById('entryItemLabel')?.value || '').toLowerCase();
+
+  const mRate = Number(document.getElementById('calcMestriRate')?.value || 1000);
+  const kRate = Number(document.getElementById('calcKuliRate')?.value || 600);
+  const mCount = Number(document.getElementById('calcMestriCount')?.value || 0);
+  const kCount = Number(document.getElementById('calcKuliCount')?.value || 0);
+
+  const isMason = itemKey === 'mason' || itemLabel.includes('mason') || itemLabel.includes('mestri') || itemLabel.includes('మేస్త్రీ');
+  const isHelper = itemKey === 'helpers' || itemLabel.includes('helper') || itemLabel.includes('kuli') || itemLabel.includes('కూలీ');
+
+  let calculated = 0;
+  if (isMason) {
+    calculated = (mCount > 0 ? mCount : 1) * mRate * days;
+  } else if (isHelper) {
+    calculated = (kCount > 0 ? kCount : 1) * kRate * days;
+  } else if (mCount > 0 || kCount > 0) {
+    calculated = ((mCount * mRate) + (kCount * kRate)) * days;
+  }
+
+  const amtEl = document.getElementById('entryAmount');
+  if (amtEl && calculated > 0) {
+    amtEl.value = calculated;
+  }
+}
+
 function renderItemChips() {
   const box = document.getElementById('itemChips');
   if (!box) return;
@@ -1338,6 +1405,7 @@ function renderItemChips() {
       btn.classList.add('active');
       document.getElementById('entryItemKey').value = btn.dataset.key;
       document.getElementById('entryItemLabel').value = btn.dataset.label;
+      autoCalcModalLaborAmount();
     });
   });
 }
@@ -1462,6 +1530,7 @@ window.openEditEntry = function(id) {
     if (hidden) hidden.value = e.photo;
     if (clearBtn) clearBtn.style.display = 'inline-block';
   }
+  updateModalWeeklyLaborSummary();
   openModal('entryModal');
 };
 
@@ -1790,6 +1859,11 @@ document.getElementById('summaryMonthPicker')?.addEventListener('change', e => {
   });
 });
 
+// Modal Auto-Calc & Weekly Labor Summary Event Listeners
+document.getElementById('entryQty')?.addEventListener('input', autoCalcModalLaborAmount);
+document.getElementById('entrySite')?.addEventListener('change', updateModalWeeklyLaborSummary);
+document.getElementById('entryDate')?.addEventListener('change', updateModalWeeklyLaborSummary);
+
 document.getElementById('adminAttDateFilter')?.addEventListener('change', e => {
   adminAttDateFilter = e.target.value;
   renderUsersAndActivity();
@@ -1847,6 +1921,7 @@ document.getElementById('fabAddEntry')?.addEventListener('click', () => {
   renderItemChips();
   document.getElementById('entryStatus').value = 'paid';
   document.querySelectorAll('.status-btn').forEach(b => b.classList.toggle('active', b.dataset.status === 'paid'));
+  updateModalWeeklyLaborSummary();
   openModal('entryModal');
 });
 
@@ -1855,6 +1930,8 @@ document.querySelectorAll('#entryCatTabs .cat-tab').forEach(btn => {
     activeCat = btn.dataset.cat;
     document.querySelectorAll('#entryCatTabs .cat-tab').forEach(b => b.classList.toggle('active', b.dataset.cat === activeCat));
     renderItemChips();
+    updateModalWeeklyLaborSummary();
+    autoCalcModalLaborAmount();
   });
 });
 
