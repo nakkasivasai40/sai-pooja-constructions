@@ -1,4 +1,4 @@
-// Sai Pooja Constructions v6 — Admin / Supervisor (Site-locked) / Client (Read-Only) + Camera Module
+// Sai Pooja Constructions v6 — Admin / Supervisor (Site-locked) / Client (Read-Only) + Camera + Editable Worker
 const LANG_KEY = 'sai_pooja_lang';
 
 const I18N = {
@@ -416,10 +416,11 @@ function renderSiteSelect() {
 
 function entryCardHTML(e) {
   const w = getWorker(e.workerId);
+  const workerDisplay = w ? getWorkerName(w) : e.workerId;
   const statusLabel = e.status === 'paid' ? t('statusPaid') : t('statusPending');
   const typeTag = e.entryType === 'collection' ? '💰 COLLECTION' : '💸 EXPENSE';
   const metaParts = [e.date, getSiteName(e.siteId)];
-  if (w) metaParts.push(`👷 ${getWorkerName(w)}`);
+  if (workerDisplay) metaParts.push(`👷 ${workerDisplay}`);
   if (e.qty) metaParts.push(e.qty);
   if (e.notes) metaParts.push(e.notes);
   if (e.updatedBy) metaParts.push(`by @${e.updatedBy}`);
@@ -639,6 +640,8 @@ function renderWorkerDaysSummary() {
     const key = activeSiteId === 'all' ? a.siteId : a.date;
     if (!groups[key]) {
       groups[key] = {
+        type: 'attendance',
+        entryId: null,
         label: activeSiteId === 'all' ? getSiteName(a.siteId) : a.date,
         siteId: a.siteId,
         date: a.date,
@@ -658,13 +661,49 @@ function renderWorkerDaysSummary() {
     groups[key].amount += Number(a.wage || 0);
   });
 
+  // Add Expense Entry లో సేవ్ చేసిన Labor (మేస్త్రీ / కూలీ) ఎంట్రీలను కూడా టేబుల్‌లో చూపించడం
+  const laborEntries = entriesList.filter(e =>
+    e.entryType !== 'collection' &&
+    e.category === 'labor' &&
+    (activeSiteId === 'all' || e.siteId === activeSiteId) &&
+    (!summaryMonth || String(e.date || '').startsWith(summaryMonth))
+  );
+
+  laborEntries.forEach(e => {
+    const w = getWorker(e.workerId);
+    const workerLabel = w ? getWorkerName(w) : (e.workerId || e.itemLabel || e.date);
+    const qtyNum = parseFloat(String(e.qty || '1')) || 1;
+    const itemStr = `${e.itemKey || ''} ${e.itemLabel || ''} ${workerLabel}`.toLowerCase();
+    const isMestri = itemStr.includes('mason') || itemStr.includes('mestri') || itemStr.includes('మేస్త్రీ');
+    const key = `exp-${e.id}`;
+    groups[key] = {
+      type: 'entry',
+      entryId: e.id,
+      label: `${workerLabel} (${e.date})`,
+      siteId: e.siteId,
+      date: e.date,
+      mestri: isMestri ? qtyNum : 0,
+      kuli: isMestri ? 0 : qtyNum,
+      amount: Number(e.amount || 0)
+    };
+  });
+
   const rows = Object.values(groups);
   let totalMestri = 0, totalKuli = 0, totalAmount = 0;
 
   tbody.innerHTML = rows.length ? rows.map((r, idx) => {
-    totalMestri += r.mestri;
-    totalKuli += r.kuli;
-    totalAmount += r.amount;
+    totalMestri += Number(r.mestri || 0);
+    totalKuli += Number(r.kuli || 0);
+    totalAmount += Number(r.amount || 0);
+
+    const amtEditCall = r.type === 'entry'
+      ? `editMaterialAmount('${escapeHTML(r.entryId)}', ${Number(r.amount || 0)})`
+      : `editSummaryAmount('${escapeHTML(r.siteId)}', '${escapeHTML(r.date)}', ${Number(r.amount || 0)})`;
+
+    const rowEditCall = r.type === 'entry'
+      ? `openEditEntry('${escapeHTML(r.entryId)}')`
+      : `editSummaryRow('${escapeHTML(r.siteId)}', '${escapeHTML(r.date)}')`;
+
     return `
       <tr>
         <td><b>${idx + 1}</b></td>
@@ -672,10 +711,10 @@ function renderWorkerDaysSummary() {
         <td><b>${r.kuli}</b></td>
         <td>
           <b>${formatINR(r.amount)}</b>
-          <button type="button" class="mini-btn" style="margin-left:6px; padding:2px 6px; font-size:11px;" onclick="editSummaryAmount('${escapeHTML(r.siteId)}', '${escapeHTML(r.date)}', ${r.amount})">✏️</button>
+          <button type="button" class="mini-btn" style="margin-left:6px; padding:2px 6px; font-size:11px;" onclick="${amtEditCall}">✏️</button>
         </td>
         <td>
-          <button type="button" class="mini-btn" onclick="editSummaryRow('${escapeHTML(r.siteId)}', '${escapeHTML(r.date)}')">${t('edit')}</button>
+          <button type="button" class="mini-btn" onclick="${rowEditCall}">${t('edit')}</button>
         </td>
       </tr>
     `;
@@ -936,7 +975,7 @@ function renderHistory() {
     .filter(e => (cat === 'all' || e.category === cat) && (st === 'all' || e.status === st))
     .filter(e => {
       const w = getWorker(e.workerId);
-      const hay = `${e.itemLabel} ${getEntryLabel(e)} ${e.notes || ''} ${getSiteName(e.siteId)} ${w ? `${w.name} ${w.name_te || ''}` : ''}`.toLowerCase();
+      const hay = `${e.itemLabel} ${getEntryLabel(e)} ${e.notes || ''} ${getSiteName(e.siteId)} ${e.workerId || ''} ${w ? `${w.name} ${w.name_te || ''}` : ''}`.toLowerCase();
       return !q || hay.includes(q);
     });
   const hl = document.getElementById('historyList');
@@ -1065,10 +1104,14 @@ function renderItemChips() {
 function populateEntryDropdowns() {
   const es = document.getElementById('entrySite');
   if (es) es.innerHTML = state.sites.map(s => `<option value="${s.id}">${escapeHTML(s.name)}</option>`).join('');
-  const ew = document.getElementById('entryWorker');
-  if (ew) ew.innerHTML =
-    `<option value="">${t('noneWorker')}</option>` +
-    state.workers.map(w => `<option value="${w.id}">${escapeHTML(getWorkerName(w))} (${escapeHTML(getWorkerRole(w))})</option>`).join('');
+
+  // Editable text input suggestions (datalist)
+  const dl = document.getElementById('workerSuggestions');
+  if (dl) {
+    dl.innerHTML = state.workers
+      .map(w => `<option value="${escapeHTML(getWorkerName(w))} (${escapeHTML(getWorkerRole(w))})"></option>`)
+      .join('');
+  }
 }
 
 function openModal(id) {
@@ -1235,7 +1278,7 @@ function exportToExcel() {
     Type: e.entryType || 'expense',
     Category: e.category,
     Item: e.itemLabel,
-    Worker: (getWorker(e.workerId) || {}).name || '',
+    Worker: (getWorker(e.workerId) || {}).name || e.workerId || '',
     Quantity: e.qty || '',
     Amount_INR: Number(e.amount),
     Status: e.status,
@@ -1319,7 +1362,7 @@ function importFromExcel(file) {
           entryType: String(r.Type || 'expense').toLowerCase(),
           itemKey: String(r.ItemKey || 'custom'),
           itemLabel: String(r.Item || 'Expense'),
-          workerId: String(r.WorkerID || ''),
+          workerId: String(r.WorkerID || r.Worker || ''),
           amount: Number(r.Amount_INR || 0),
           qty: String(r.Quantity || ''),
           status: String(r.Status).toLowerCase() === 'pending' ? 'pending' : 'paid',
@@ -1344,7 +1387,7 @@ function exportToCSV() {
     e.entryType || 'expense',
     e.category,
     e.itemLabel,
-    (getWorker(e.workerId) || {}).name || '',
+    (getWorker(e.workerId) || {}).name || e.workerId || '',
     e.qty || '',
     e.amount,
     e.status,
@@ -1587,7 +1630,7 @@ document.getElementById('entryForm')?.addEventListener('submit', async e => {
     entryType: document.getElementById('entryType').value,
     itemKey: document.getElementById('entryItemKey').value || 'custom',
     itemLabel: document.getElementById('entryItemLabel').value.trim(),
-    workerId: document.getElementById('entryWorker').value,
+    workerId: document.getElementById('entryWorker').value.trim(),
     amount: Number(document.getElementById('entryAmount').value),
     qty: document.getElementById('entryQty').value.trim(),
     status: document.getElementById('entryStatus').value,
