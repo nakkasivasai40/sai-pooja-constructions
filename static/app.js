@@ -1,5 +1,5 @@
 // Sai Pooja Constructions v6 — Complete app.js
-// Features: Weekly Total Click View + Paid/Unpaid in Tables + Activity Log Edit + Worker Total Days + Inline Auto-Calc + Camera
+// Features: Workers Attendance -> Auto Calculator Live Link + Weekly Total Click View + Paid/Unpaid in Tables + Activity Log Edit + Worker Total Days + Inline Auto-Calc + Camera
 const LANG_KEY = 'sai_pooja_lang';
 
 const I18N = {
@@ -623,7 +623,54 @@ function renderAttendance() {
   }).join('') : `<div class="empty-state">${t('noWorkers')}</div>`;
 }
 
-// ---------- QUICK AUTO CALCULATOR ----------
+// ---------- WORKERS ATTENDANCE -> AUTO CALCULATOR LIVE LINK ----------
+function syncAutoCalculatorFromWorkers() {
+  const mRateEl = document.getElementById('calcMestriRate');
+  const kRateEl = document.getElementById('calcKuliRate');
+  const mCountEl = document.getElementById('calcMestriCount');
+  const kCountEl = document.getElementById('calcKuliCount');
+  const daysEl = document.getElementById('calcDays');
+
+  if (!mCountEl || !kCountEl || !daysEl) return;
+
+  const attList = (state.attendance || []).filter(a =>
+    (activeSiteId === 'all' || a.siteId === activeSiteId) &&
+    (!summaryMonth || String(a.date || '').startsWith(summaryMonth))
+  );
+
+  let mestriDays = 0;
+  let kuliDays = 0;
+
+  attList.forEach(a => {
+    const w = getWorker(a.workerId);
+    const roleStr = w ? `${w.role || ''} ${w.role_te || ''}`.toLowerCase() : '';
+    const isMestri = roleStr.includes('mason') || roleStr.includes('mestri') || roleStr.includes('మేస్త్రీ');
+    const dayVal = a.status === 'present' ? 1 : (a.status === 'half' ? 0.5 : 0);
+
+    if (isMestri) mestriDays += dayVal;
+    else kuliDays += dayVal;
+  });
+
+  // Auto-fill Quick Auto Calculator inputs from Workers attendance
+  mCountEl.value = mestriDays;
+  kCountEl.value = kuliDays;
+  daysEl.value = 1; // Already total person-days kabatti days = 1
+
+  const mRate = Number(mRateEl?.value || 1000);
+  const kRate = Number(kRateEl?.value || 600);
+  const mTotal = mestriDays * mRate;
+  const kTotal = kuliDays * kRate;
+
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = formatINR(val);
+  };
+  setTxt('calcMestriTotal', mTotal);
+  setTxt('calcKuliTotal', kTotal);
+  setTxt('calcGrandTotal', mTotal + kTotal);
+}
+
+// ---------- QUICK AUTO CALCULATOR (Manual Input Override) ----------
 function runAutoCalculator() {
   const mCount = Number(document.getElementById('calcMestriCount')?.value || 0);
   const mRate = Number(document.getElementById('calcMestriRate')?.value || 0);
@@ -1272,7 +1319,7 @@ function renderAll() {
   renderAttendance();
   renderWorkerDaysSummary();
   renderMaterialsSummaryTable();
-  runAutoCalculator();
+  syncAutoCalculatorFromWorkers();
   renderSites();
   renderSummary();
   renderHistory();
@@ -1322,7 +1369,7 @@ function switchTab(tabName) {
   if (tabName === 'sites') {
     renderWorkerDaysSummary();
     renderMaterialsSummaryTable();
-    runAutoCalculator();
+    syncAutoCalculatorFromWorkers();
   }
 }
 
@@ -1726,12 +1773,14 @@ document.getElementById('attendanceSite')?.addEventListener('change', e => {
   renderAttendance();
   renderWorkerDaysSummary();
   renderMaterialsSummaryTable();
+  syncAutoCalculatorFromWorkers();
 });
 
 document.getElementById('summaryMonthPicker')?.addEventListener('change', e => {
   summaryMonth = e.target.value;
   renderWorkerDaysSummary();
   renderMaterialsSummaryTable();
+  syncAutoCalculatorFromWorkers();
 });
 
 ['calcMestriCount', 'calcMestriRate', 'calcKuliCount', 'calcKuliRate', 'calcDays'].forEach(id => {
