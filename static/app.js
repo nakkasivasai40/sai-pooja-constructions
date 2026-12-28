@@ -1,4 +1,5 @@
-// Sai Pooja Constructions v6 — Admin / Supervisor (Site-locked) / Client (Read-Only) + Camera + Editable Worker
+// Sai Pooja Constructions v6 — Complete app.js
+// Features: Admin / Supervisor / Client + Camera + Editable Worker + Inline Edit (Mestri/Kuli & Materials)
 const LANG_KEY = 'sai_pooja_lang';
 
 const I18N = {
@@ -611,7 +612,7 @@ function runAutoCalculator() {
   setTxt('calcGrandTotal', grandTotal);
 }
 
-// ---------- EXACT PICS FORMAT: S.No | Mestri | Kuli | Amount | Edit ----------
+// ---------- 1. INLINE EDITABLE TABLE: S.No | Mestri | Kuli | Amount | Save ----------
 function renderWorkerDaysSummary() {
   const card = document.getElementById('workerDaysSummaryCard');
   const tbody = document.getElementById('workerDaysSummaryBody');
@@ -661,7 +662,7 @@ function renderWorkerDaysSummary() {
     groups[key].amount += Number(a.wage || 0);
   });
 
-  // Add Expense Entry లో సేవ్ చేసిన Labor (మేస్త్రీ / కూలీ) ఎంట్రీలను కూడా టేబుల్‌లో చూపించడం
+  // Add Expense Entry లో సేవ్ చేసిన Labor ఎంట్రీలను కూడా కలపడం
   const laborEntries = entriesList.filter(e =>
     e.entryType !== 'collection' &&
     e.category === 'labor' &&
@@ -696,25 +697,29 @@ function renderWorkerDaysSummary() {
     totalKuli += Number(r.kuli || 0);
     totalAmount += Number(r.amount || 0);
 
-    const amtEditCall = r.type === 'entry'
-      ? `editMaterialAmount('${escapeHTML(r.entryId)}', ${Number(r.amount || 0)})`
-      : `editSummaryAmount('${escapeHTML(r.siteId)}', '${escapeHTML(r.date)}', ${Number(r.amount || 0)})`;
-
-    const rowEditCall = r.type === 'entry'
-      ? `openEditEntry('${escapeHTML(r.entryId)}')`
-      : `editSummaryRow('${escapeHTML(r.siteId)}', '${escapeHTML(r.date)}')`;
+    const rowKey = r.type === 'entry' ? `entry-${r.entryId}` : `att-${idx}`;
 
     return `
       <tr>
         <td><b>${idx + 1}</b></td>
-        <td><b>${r.mestri}</b><br><small style="color:#64748b;">${escapeHTML(r.label)}</small></td>
-        <td><b>${r.kuli}</b></td>
         <td>
-          <b>${formatINR(r.amount)}</b>
-          <button type="button" class="mini-btn" style="margin-left:6px; padding:2px 6px; font-size:11px;" onclick="${amtEditCall}">✏️</button>
+          <input type="number" id="inMestri-${rowKey}" value="${r.mestri}" min="0" step="0.5"
+            style="width:52px; padding:4px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-weight:700;" />
+          <br><small style="color:#64748b;">${escapeHTML(r.label)}</small>
         </td>
         <td>
-          <button type="button" class="mini-btn" onclick="${rowEditCall}">${t('edit')}</button>
+          <input type="number" id="inKuli-${rowKey}" value="${r.kuli}" min="0" step="0.5"
+            style="width:52px; padding:4px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-weight:700;" />
+        </td>
+        <td>
+          <input type="number" id="inAmt-${rowKey}" value="${r.amount}" min="0" step="any"
+            style="width:76px; padding:4px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-weight:700;" />
+        </td>
+        <td>
+          <button type="button" class="mini-btn" style="background:#0f4c5c; color:#fff; padding:5px 8px;"
+            onclick="saveInlineSummaryRow('${rowKey}', '${r.type}', '${escapeHTML(r.entryId || '')}', '${escapeHTML(r.siteId)}', '${escapeHTML(r.date)}')">
+            💾
+          </button>
         </td>
       </tr>
     `;
@@ -747,52 +752,49 @@ function renderWorkerDaysSummary() {
   }
 }
 
-window.editSummaryRow = function(siteId, dateStr) {
+window.saveInlineSummaryRow = async function(rowKey, type, entryId, siteId, dateStr) {
   if (!canEdit()) return;
-  if (siteId) activeSiteId = siteId;
-  if (dateStr) attendanceDate = dateStr;
-  switchTab('workers');
-  renderAttendance();
-  document.getElementById('attendanceSection')?.scrollIntoView({ behavior: 'smooth' });
-};
+  const newMestri = Number(document.getElementById(`inMestri-${rowKey}`)?.value || 0);
+  const newKuli = Number(document.getElementById(`inKuli-${rowKey}`)?.value || 0);
+  const newAmount = Number(document.getElementById(`inAmt-${rowKey}`)?.value || 0);
 
-window.editSummaryAmount = async function(siteId, dateStr, currentAmount) {
-  if (!canEdit()) return;
-  const newVal = prompt(
-    lang === 'te' ? `${dateStr} కొత్త మొత్తం (Amount ₹) నమోదు చేయండి:` : `Enter new total Amount (₹) for ${dateStr}:`,
-    currentAmount
-  );
-  if (newVal === null || newVal.trim() === '' || isNaN(Number(newVal))) return;
-  const newTotal = Number(newVal);
-
-  const recs = (state.attendance || []).filter(a => a.siteId === siteId && a.date === dateStr && (a.status === 'present' || a.status === 'half'));
-  if (!recs.length) {
-    alert(lang === 'te' ? 'అప్‌డేట్ చేయడానికి హాజరు (P/H) ఎంట్రీలు లేవు.' : 'No Present/Half attendance entries found to update.');
-    return;
-  }
-
-  const perWorker = Math.round((newTotal / recs.length) * 100) / 100;
-  for (let i = 0; i < recs.length; i++) {
-    const r = recs[i];
-    const wageToSave = (i === recs.length - 1)
-      ? Math.round((newTotal - perWorker * (recs.length - 1)) * 100) / 100
-      : perWorker;
-    await api('/api/attendance', {
-      method: 'POST',
-      body: JSON.stringify({
-        id: r.id,
-        date: r.date,
-        siteId: r.siteId,
-        workerId: r.workerId,
-        status: r.status,
-        wage: wageToSave
-      })
+  if (type === 'entry' && entryId) {
+    const qtyLabel = newMestri > 0 && newKuli > 0
+      ? `${newMestri}M + ${newKuli}K`
+      : (newMestri > 0 ? `${newMestri}` : `${newKuli}`);
+    await api(`/api/entries/${entryId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ amount: newAmount, qty: qtyLabel })
     });
+  } else {
+    const recs = (state.attendance || []).filter(a => a.siteId === siteId && a.date === dateStr && (a.status === 'present' || a.status === 'half'));
+    if (!recs.length) {
+      alert(lang === 'te' ? 'అప్‌డేట్ చేయడానికి హాజరు (P/H) ఎంట్రీలు లేవు.' : 'No Present/Half attendance entries found.');
+      return;
+    }
+    const perWorker = Math.round((newAmount / recs.length) * 100) / 100;
+    for (let i = 0; i < recs.length; i++) {
+      const r = recs[i];
+      const wageToSave = (i === recs.length - 1)
+        ? Math.round((newAmount - perWorker * (recs.length - 1)) * 100) / 100
+        : perWorker;
+      await api('/api/attendance', {
+        method: 'POST',
+        body: JSON.stringify({
+          id: r.id,
+          date: r.date,
+          siteId: r.siteId,
+          workerId: r.workerId,
+          status: r.status,
+          wage: wageToSave
+        })
+      });
+    }
   }
   await refreshState();
 };
 
-// ---------- MATERIALS & OTHER EXPENSES TABLE ----------
+// ---------- 2. INLINE EDITABLE MATERIALS & OTHER EXPENSES TABLE ----------
 function renderMaterialsSummaryTable() {
   const card = document.getElementById('materialsSummaryCard');
   const tbody = document.getElementById('materialsSummaryBody');
@@ -818,20 +820,28 @@ function renderMaterialsSummaryTable() {
   let totalAmount = 0;
   tbody.innerHTML = items.length ? items.map((e, idx) => {
     totalAmount += Number(e.amount || 0);
+    const idSafe = escapeHTML(e.id);
     return `
       <tr>
         <td><b>${idx + 1}</b></td>
         <td>
-          <b>${escapeHTML(getEntryLabel(e))}</b>
+          <input type="text" id="matItem-${idSafe}" value="${escapeHTML(e.itemLabel || getEntryLabel(e))}"
+            style="width:100%; min-width:120px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-weight:600;" />
           <br><small style="color:#64748b;">${escapeHTML(e.date)} • ${escapeHTML(getSiteName(e.siteId))}</small>
         </td>
-        <td>${escapeHTML(e.qty || '-')}</td>
         <td>
-          <b>${formatINR(e.amount)}</b>
-          <button type="button" class="mini-btn" style="margin-left:6px; padding:2px 6px; font-size:11px;" onclick="editMaterialAmount('${escapeHTML(e.id)}', ${Number(e.amount || 0)})">✏️</button>
+          <input type="text" id="matQty-${idSafe}" value="${escapeHTML(e.qty || '')}" placeholder="Qty"
+            style="width:70px; padding:4px; border:1px solid #cbd5e1; border-radius:6px; text-align:center;" />
         </td>
         <td>
-          <button type="button" class="mini-btn" onclick="openEditEntry('${escapeHTML(e.id)}')">${t('edit')}</button>
+          <input type="number" id="matAmt-${idSafe}" value="${Number(e.amount || 0)}" min="0" step="any"
+            style="width:82px; padding:4px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-weight:700;" />
+        </td>
+        <td>
+          <button type="button" class="mini-btn" style="background:#0f4c5c; color:#fff; padding:5px 8px;"
+            onclick="saveInlineMaterialRow('${idSafe}')">
+            💾
+          </button>
         </td>
       </tr>
     `;
@@ -848,16 +858,24 @@ function renderMaterialsSummaryTable() {
   }
 }
 
-window.editMaterialAmount = async function(entryId, currentAmount) {
+window.saveInlineMaterialRow = async function(entryId) {
   if (!canEdit()) return;
-  const newVal = prompt(
-    lang === 'te' ? `కొత్త మొత్తం (Amount ₹) నమోదు చేయండి:` : `Enter new Amount (₹):`,
-    currentAmount
-  );
-  if (newVal === null || newVal.trim() === '' || isNaN(Number(newVal))) return;
+  const newLabel = document.getElementById(`matItem-${entryId}`)?.value.trim();
+  const newQty = document.getElementById(`matQty-${entryId}`)?.value.trim() || '';
+  const newAmount = Number(document.getElementById(`matAmt-${entryId}`)?.value || 0);
+
+  if (!newLabel) {
+    alert(lang === 'te' ? 'ఐటమ్ పేరు ఖాళీగా ఉండకూడదు.' : 'Item name cannot be empty.');
+    return;
+  }
+
   await api(`/api/entries/${entryId}`, {
     method: 'PUT',
-    body: JSON.stringify({ amount: Number(newVal) })
+    body: JSON.stringify({
+      itemLabel: newLabel,
+      qty: newQty,
+      amount: newAmount
+    })
   });
   await refreshState();
 };
@@ -1210,7 +1228,6 @@ window.openEditEntry = function(id) {
   document.querySelectorAll('.status-btn').forEach(b => b.classList.toggle('active', b.dataset.status === e.status));
   document.getElementById('entryNotes').value = e.notes || '';
 
-  // Restore saved photo preview if present
   clearEntryPhoto();
   if (e.photo) {
     const preview = document.getElementById('entryPhotoPreview');
