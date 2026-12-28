@@ -1,5 +1,5 @@
 // Sai Pooja Constructions v6 — Complete app.js
-// Features: Editable Paid/Due Weekly Labor Summary (Auto-Balance) + Modal Auto-Calc Labor Amount + Workers Attendance -> Auto Calculator Live Link + Weekly Total Click View + Paid/Unpaid in Tables + Activity Log Edit + Worker Total Days + Inline Auto-Calc + Camera
+// Features: 7 Days Total Synced with Worker Amount + Editable Paid/Due (Auto-Balance) + Modal Auto-Calc Labor Amount + Workers Attendance -> Auto Calculator Live Link + Weekly Total Click View + Paid/Unpaid in Tables + Activity Log Edit + Worker Total Days + Inline Auto-Calc + Camera
 const LANG_KEY = 'sai_pooja_lang';
 
 const I18N = {
@@ -1324,7 +1324,7 @@ function renderAll() {
   renderUsersAndActivity();
 }
 
-// ---------- WEEKLY LABOR SUMMARY INSIDE ADD EXPENSE MODAL (Total Auto + Paid & Due Editable) ----------
+// ---------- WEEKLY LABOR SUMMARY (SYNCED WITH CURRENT WORKER AMOUNT) ----------
 function updateModalWeeklyLaborSummary() {
   const box = document.getElementById('modalWeeklyLaborBox');
   if (!box) return;
@@ -1337,22 +1337,37 @@ function updateModalWeeklyLaborSummary() {
 
   const siteId = document.getElementById('entrySite')?.value || activeSiteId;
   const refDate = document.getElementById('entryDate')?.value || selectedDate || todayISO();
+  const editingId = document.getElementById('entryId')?.value || '';
+  const currentAmt = Number(document.getElementById('entryAmount')?.value || 0);
+  const currentStatus = document.getElementById('entryStatus')?.value || 'paid';
+  const currentType = document.getElementById('entryType')?.value || 'expense';
 
   const end = new Date(refDate + 'T00:00:00');
   const start = new Date(end);
   start.setDate(start.getDate() - 6);
   const startStr = start.toISOString().split('T')[0];
 
+  // Exclude the entry currently being edited so its amount is never double-counted
   const weeklyLabor = (state.entries || []).filter(e =>
+    e.id !== editingId &&
     e.entryType !== 'collection' &&
     e.category === 'labor' &&
     (siteId === 'all' || e.siteId === siteId) &&
     e.date >= startStr && e.date <= refDate
   );
 
-  currentModalWeekTotal = weeklyLabor.reduce((s, e) => s + Number(e.amount || 0), 0);
-  const paid = weeklyLabor.filter(e => e.status === 'paid').reduce((s, e) => s + Number(e.amount || 0), 0);
-  const due = weeklyLabor.filter(e => e.status === 'pending').reduce((s, e) => s + Number(e.amount || 0), 0);
+  let total = weeklyLabor.reduce((s, e) => s + Number(e.amount || 0), 0);
+  let paid = weeklyLabor.filter(e => e.status === 'paid').reduce((s, e) => s + Number(e.amount || 0), 0);
+  let due = weeklyLabor.filter(e => e.status === 'pending').reduce((s, e) => s + Number(e.amount || 0), 0);
+
+  // Live-sync 7 Days Total with the Worker Amount typed in the modal
+  if (currentType !== 'collection' && currentAmt > 0) {
+    total += currentAmt;
+    if (currentStatus === 'pending') due += currentAmt;
+    else paid += currentAmt;
+  }
+
+  currentModalWeekTotal = total;
 
   const totalEl = document.getElementById('modalLaborWeekTotal');
   if (totalEl) totalEl.textContent = formatINR(currentModalWeekTotal);
@@ -1370,7 +1385,10 @@ function autoCalcModalLaborAmount() {
 
   const qtyRaw = String(document.getElementById('entryQty')?.value || '').trim();
   const days = parseFloat(qtyRaw);
-  if (!days || days <= 0) return;
+  if (!days || days <= 0) {
+    updateModalWeeklyLaborSummary();
+    return;
+  }
 
   const itemKey = String(document.getElementById('entryItemKey')?.value || '').toLowerCase();
   const itemLabel = String(document.getElementById('entryItemLabel')?.value || '').toLowerCase();
@@ -1396,6 +1414,7 @@ function autoCalcModalLaborAmount() {
   if (amtEl && calculated > 0) {
     amtEl.value = calculated;
   }
+  updateModalWeeklyLaborSummary();
 }
 
 function renderItemChips() {
@@ -1864,8 +1883,10 @@ document.getElementById('summaryMonthPicker')?.addEventListener('change', e => {
   });
 });
 
-// Modal Auto-Calc & Weekly Labor Summary Event Listeners
+// Modal Auto-Calc & 7 Days Total Live Sync Event Listeners
 document.getElementById('entryQty')?.addEventListener('input', autoCalcModalLaborAmount);
+document.getElementById('entryAmount')?.addEventListener('input', updateModalWeeklyLaborSummary);
+document.getElementById('entryType')?.addEventListener('change', updateModalWeeklyLaborSummary);
 document.getElementById('entrySite')?.addEventListener('change', updateModalWeeklyLaborSummary);
 document.getElementById('entryDate')?.addEventListener('change', updateModalWeeklyLaborSummary);
 
@@ -1963,6 +1984,7 @@ document.querySelectorAll('.status-btn').forEach(btn => {
     const st = btn.dataset.status;
     document.getElementById('entryStatus').value = st;
     document.querySelectorAll('.status-btn').forEach(b => b.classList.toggle('active', b.dataset.status === st));
+    updateModalWeeklyLaborSummary();
   });
 });
 
