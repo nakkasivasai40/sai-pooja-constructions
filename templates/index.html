@@ -399,6 +399,20 @@
           </div>
         </div>
 
+        <!-- 3. QUICK SITE CAMERA MODULE -->
+        <div class="panel-card staff-only" style="margin-bottom: 16px;">
+          <div class="section-header" style="margin-top:0;">
+            <h3 style="margin:0;">📷 సైట్ ఫోటో తీయండి (Site Camera)</h3>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+            <label for="quickCameraInput" class="btn-sm primary" style="cursor:pointer; margin:0;">
+              📸 Live Camera Open
+            </label>
+            <input type="file" id="quickCameraInput" accept="image/*" capture="environment" style="display:none;" />
+          </div>
+          <img id="quickCameraPreview" style="display:none; max-width:100%; max-height:180px; margin-top:10px; border-radius:8px; border:1px solid #cbd5e1;" />
+        </div>
+
         <div id="sitesList" class="card-list"></div>
       </section>
 
@@ -628,6 +642,21 @@
           <label data-i18n="lblAddressNote">అడ్రస్ / గమనిక</label>
           <input type="text" id="entryNotes" />
         </div>
+
+        <!-- CAMERA PHOTO MODULE FOR BILL / MATERIAL -->
+        <div class="form-group">
+          <label>📷 బిల్లు / మెటీరియల్ ఫోటో (Optional)</label>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <label for="entryPhotoInput" class="btn-sm outline" style="cursor:pointer; margin:0;">
+              📸 కెమెరా / ఫోటో
+            </label>
+            <input type="file" id="entryPhotoInput" accept="image/*" capture="environment" style="display:none;" />
+            <button type="button" class="mini-btn del" id="clearEntryPhotoBtn" style="display:none;">తొలగించు</button>
+          </div>
+          <img id="entryPhotoPreview" style="display:none; max-width:100%; max-height:140px; margin-top:8px; border-radius:8px; border:1px solid #cbd5e1;" />
+          <input type="hidden" id="entryPhotoData" />
+        </div>
+
         <button type="submit" class="btn-submit" data-i18n="saveEntry">సేవ్ చేయండి</button>
       </form>
     </div>
