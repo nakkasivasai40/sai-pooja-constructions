@@ -1,5 +1,5 @@
 // Sai Pooja Constructions v6 — Complete app.js
-// Features: Modal Auto-Calc Labor Amount + Weekly Labor Summary + Workers Attendance -> Auto Calculator Live Link + Weekly Total Click View + Paid/Unpaid in Tables + Activity Log Edit + Worker Total Days + Inline Auto-Calc + Camera
+// Features: Editable Paid/Due Weekly Labor Summary (Auto-Balance) + Modal Auto-Calc Labor Amount + Workers Attendance -> Auto Calculator Live Link + Weekly Total Click View + Paid/Unpaid in Tables + Activity Log Edit + Worker Total Days + Inline Auto-Calc + Camera
 const LANG_KEY = 'sai_pooja_lang';
 
 const I18N = {
@@ -227,6 +227,7 @@ let homeViewMode = 'day'; // 'day' or 'week'
 let workerFilter = 'all';
 let currentLedgerWorkerId = null;
 let selectedUserWorkerType = 'none';
+let currentModalWeekTotal = 0;
 
 function todayISO() {
   return new Date().toISOString().split('T')[0];
@@ -1323,7 +1324,7 @@ function renderAll() {
   renderUsersAndActivity();
 }
 
-// ---------- NEW: WEEKLY LABOR SUMMARY INSIDE ADD EXPENSE MODAL ----------
+// ---------- WEEKLY LABOR SUMMARY INSIDE ADD EXPENSE MODAL (Total Auto + Paid & Due Editable) ----------
 function updateModalWeeklyLaborSummary() {
   const box = document.getElementById('modalWeeklyLaborBox');
   if (!box) return;
@@ -1349,17 +1350,21 @@ function updateModalWeeklyLaborSummary() {
     e.date >= startStr && e.date <= refDate
   );
 
-  const total = weeklyLabor.reduce((s, e) => s + Number(e.amount || 0), 0);
+  currentModalWeekTotal = weeklyLabor.reduce((s, e) => s + Number(e.amount || 0), 0);
   const paid = weeklyLabor.filter(e => e.status === 'paid').reduce((s, e) => s + Number(e.amount || 0), 0);
   const due = weeklyLabor.filter(e => e.status === 'pending').reduce((s, e) => s + Number(e.amount || 0), 0);
 
-  const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = formatINR(val); };
-  setTxt('modalLaborWeekTotal', total);
-  setTxt('modalLaborWeekPaid', paid);
-  setTxt('modalLaborWeekDue', due);
+  const totalEl = document.getElementById('modalLaborWeekTotal');
+  if (totalEl) totalEl.textContent = formatINR(currentModalWeekTotal);
+
+  const paidInput = document.getElementById('modalLaborWeekPaidInput');
+  if (paidInput) paidInput.value = paid;
+
+  const dueInput = document.getElementById('modalLaborWeekDueInput');
+  if (dueInput) dueInput.value = due;
 }
 
-// ---------- NEW: AUTO-CALCULATE AMOUNT FROM QUICK CALCULATOR RATES + QTY/DAYS ----------
+// ---------- AUTO-CALCULATE AMOUNT FROM QUICK CALCULATOR RATES + QTY/DAYS ----------
 function autoCalcModalLaborAmount() {
   if (activeCat !== 'labor') return;
 
@@ -1863,6 +1868,24 @@ document.getElementById('summaryMonthPicker')?.addEventListener('change', e => {
 document.getElementById('entryQty')?.addEventListener('input', autoCalcModalLaborAmount);
 document.getElementById('entrySite')?.addEventListener('change', updateModalWeeklyLaborSummary);
 document.getElementById('entryDate')?.addEventListener('change', updateModalWeeklyLaborSummary);
+
+// తీసుకున్నది (Paid) ఎడిట్ చేస్తే ఇవ్వాల్సింది (Due) ఆటోమేటిక్‌గా మారుతుంది
+document.getElementById('modalLaborWeekPaidInput')?.addEventListener('input', e => {
+  const paidVal = Number(e.target.value || 0);
+  const dueInput = document.getElementById('modalLaborWeekDueInput');
+  if (dueInput) {
+    dueInput.value = Math.max(0, currentModalWeekTotal - paidVal);
+  }
+});
+
+// ఇవ్వాల్సింది (Due) ఎడిట్ చేస్తే తీసుకున్నది (Paid) ఆటోమేటిక్‌గా మారుతుంది
+document.getElementById('modalLaborWeekDueInput')?.addEventListener('input', e => {
+  const dueVal = Number(e.target.value || 0);
+  const paidInput = document.getElementById('modalLaborWeekPaidInput');
+  if (paidInput) {
+    paidInput.value = Math.max(0, currentModalWeekTotal - dueVal);
+  }
+});
 
 document.getElementById('adminAttDateFilter')?.addEventListener('change', e => {
   adminAttDateFilter = e.target.value;
