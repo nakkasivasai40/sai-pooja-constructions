@@ -1,5 +1,5 @@
 // Sai Pooja Constructions v6 — Complete app.js
-// Features: 7 Days Total Synced with Worker Amount + Editable Paid/Due (Auto-Balance) + Modal Auto-Calc Labor Amount + Workers Attendance -> Auto Calculator Live Link + Weekly Total Click View + Paid/Unpaid in Tables + Activity Log Edit + Worker Total Days + Inline Auto-Calc + Camera
+// Features: Current-Amount-Only Weekly Labor Summary (No default 4400) + Editable Paid/Due (Auto-Balance) + Modal Auto-Calc Labor Amount + Workers Attendance -> Auto Calculator Live Link + Weekly Total Click View + Paid/Unpaid in Tables + Activity Log Edit + Worker Total Days + Inline Auto-Calc + Camera
 const LANG_KEY = 'sai_pooja_lang';
 
 const I18N = {
@@ -1324,7 +1324,7 @@ function renderAll() {
   renderUsersAndActivity();
 }
 
-// ---------- WEEKLY LABOR SUMMARY (SYNCED WITH CURRENT WORKER AMOUNT) ----------
+// ---------- WEEKLY LABOR SUMMARY (ONLY CURRENT WORKER AMOUNT — NO DEFAULT 4400) ----------
 function updateModalWeeklyLaborSummary() {
   const box = document.getElementById('modalWeeklyLaborBox');
   if (!box) return;
@@ -1335,39 +1335,13 @@ function updateModalWeeklyLaborSummary() {
   }
   box.style.display = 'block';
 
-  const siteId = document.getElementById('entrySite')?.value || activeSiteId;
-  const refDate = document.getElementById('entryDate')?.value || selectedDate || todayISO();
-  const editingId = document.getElementById('entryId')?.value || '';
   const currentAmt = Number(document.getElementById('entryAmount')?.value || 0);
   const currentStatus = document.getElementById('entryStatus')?.value || 'paid';
-  const currentType = document.getElementById('entryType')?.value || 'expense';
 
-  const end = new Date(refDate + 'T00:00:00');
-  const start = new Date(end);
-  start.setDate(start.getDate() - 6);
-  const startStr = start.toISOString().split('T')[0];
-
-  // Exclude the entry currently being edited so its amount is never double-counted
-  const weeklyLabor = (state.entries || []).filter(e =>
-    e.id !== editingId &&
-    e.entryType !== 'collection' &&
-    e.category === 'labor' &&
-    (siteId === 'all' || e.siteId === siteId) &&
-    e.date >= startStr && e.date <= refDate
-  );
-
-  let total = weeklyLabor.reduce((s, e) => s + Number(e.amount || 0), 0);
-  let paid = weeklyLabor.filter(e => e.status === 'paid').reduce((s, e) => s + Number(e.amount || 0), 0);
-  let due = weeklyLabor.filter(e => e.status === 'pending').reduce((s, e) => s + Number(e.amount || 0), 0);
-
-  // Live-sync 7 Days Total with the Worker Amount typed in the modal
-  if (currentType !== 'collection' && currentAmt > 0) {
-    total += currentAmt;
-    if (currentStatus === 'pending') due += currentAmt;
-    else paid += currentAmt;
-  }
-
-  currentModalWeekTotal = total;
+  // పాత 7 రోజుల ఎంట్రీలను (₹4,400) కలపకుండా, కేవలం ఇప్పుడు ఎంటర్ చేసిన Amount మాత్రమే తీసుకుంటుంది
+  currentModalWeekTotal = currentAmt;
+  const paid = currentStatus === 'paid' ? currentAmt : 0;
+  const due = currentStatus === 'pending' ? currentAmt : 0;
 
   const totalEl = document.getElementById('modalLaborWeekTotal');
   if (totalEl) totalEl.textContent = formatINR(currentModalWeekTotal);
@@ -1883,7 +1857,7 @@ document.getElementById('summaryMonthPicker')?.addEventListener('change', e => {
   });
 });
 
-// Modal Auto-Calc & 7 Days Total Live Sync Event Listeners
+// Modal Auto-Calc & Current-Amount-Only Sync Event Listeners
 document.getElementById('entryQty')?.addEventListener('input', autoCalcModalLaborAmount);
 document.getElementById('entryAmount')?.addEventListener('input', updateModalWeeklyLaborSummary);
 document.getElementById('entryType')?.addEventListener('change', updateModalWeeklyLaborSummary);
