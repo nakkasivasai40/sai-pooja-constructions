@@ -1,5 +1,5 @@
 // Sai Pooja Constructions v6 — Complete app.js
-// Features: Inline Auto-Calc (Mestri + Kuli -> Amount) + Quick Add Rows + Inline Edit + Camera + Editable Worker
+// Features: Weekly Total Click View + Paid/Unpaid in Tables + Activity Log Edit + Worker Total Days + Inline Auto-Calc + Camera
 const LANG_KEY = 'sai_pooja_lang';
 
 const I18N = {
@@ -223,6 +223,7 @@ let adminAttDateFilter = '';
 let adminAttMonthFilter = '';
 let adminAttSiteFilter = 'all';
 let activeCat = 'labor';
+let homeViewMode = 'day'; // 'day' or 'week'
 let workerFilter = 'all';
 let currentLedgerWorkerId = null;
 let selectedUserWorkerType = 'none';
@@ -452,6 +453,12 @@ function entryCardHTML(e) {
   `;
 }
 
+// ---------- HOME TAB (Clickable Today / Weekly 7 Days View) ----------
+window.setHomeViewMode = function(mode) {
+  homeViewMode = mode;
+  renderHome();
+};
+
 function renderHome() {
   const dp = document.getElementById('datePicker');
   if (dp) dp.value = selectedDate;
@@ -468,30 +475,53 @@ function renderHome() {
   const start = new Date(end);
   start.setDate(start.getDate() - 6);
   const startStr = start.toISOString().split('T')[0];
-  const weekExp = scoped.filter(e => e.date >= startStr && e.date <= selectedDate && e.entryType !== 'collection');
+  const weekAll = scoped.filter(e => e.date >= startStr && e.date <= selectedDate);
+  const weekExp = weekAll.filter(e => e.entryType !== 'collection');
 
   const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
   setTxt('dayTotalVal', formatINR(dayExp.reduce((a, b) => a + Number(b.amount), 0)));
   setTxt('weekTotalVal', formatINR(weekExp.reduce((a, b) => a + Number(b.amount), 0)));
   setTxt('dayPaidVal', formatINR(dayExp.filter(e => e.status === 'paid').reduce((a, b) => a + Number(b.amount), 0)));
   setTxt('dayPendingVal', formatINR(dayExp.filter(e => e.status === 'pending').reduce((a, b) => a + Number(b.amount), 0)));
-  setTxt('dayEntryCount', dayAll.length);
+
+  const listToShow = homeViewMode === 'week' ? weekAll : dayAll;
+  const headingEl = document.getElementById('homeEntriesHeading');
+  if (headingEl) {
+    headingEl.textContent = homeViewMode === 'week'
+      ? (lang === 'te' ? 'ఈ వారం ఎంట్రీలు (7 రోజులు)' : 'Weekly Entries (7 Days)')
+      : t('dayEntries');
+  }
+  setTxt('dayEntryCount', listToShow.length);
+
   const listEl = document.getElementById('dayEntriesList');
   if (listEl) {
-    listEl.innerHTML = dayAll.length
-      ? dayAll.map(entryCardHTML).join('')
+    listEl.innerHTML = listToShow.length
+      ? listToShow.map(entryCardHTML).join('')
       : `<div class="empty-state">${t('noEntries')}</div>`;
   }
 }
 
+// ---------- WORKERS TAB (Auto Total Days Worked: P=1, H=0.5, A/Off=0) ----------
 function renderWorkers() {
   const ws = document.getElementById('workerSearch');
   const q = ws ? ws.value.trim().toLowerCase() : '';
   const editable = canEdit();
   const rows = state.workers.map(w => {
     const entries = filterBySite(state.entries).filter(e => e.workerId === w.id && e.entryType !== 'collection');
+
+    const workerAtt = (state.attendance || []).filter(a =>
+      a.workerId === w.id &&
+      (activeSiteId === 'all' || a.siteId === activeSiteId)
+    );
+    const totalDays = workerAtt.reduce((sum, a) => {
+      if (a.status === 'present') return sum + 1;
+      if (a.status === 'half') return sum + 0.5;
+      return sum;
+    }, 0);
+
     return {
       w,
+      totalDays,
       paid: entries.filter(e => e.status === 'paid').reduce((a, b) => a + Number(b.amount), 0),
       pending: entries.filter(e => e.status === 'pending').reduce((a, b) => a + Number(b.amount), 0)
     };
@@ -504,7 +534,7 @@ function renderWorkers() {
 
   const listEl = document.getElementById('workersList');
   if (!listEl) return;
-  listEl.innerHTML = rows.length ? rows.map(({ w, paid, pending }) => `
+  listEl.innerHTML = rows.length ? rows.map(({ w, totalDays, paid, pending }) => `
     <div class="item-card">
       <div class="entry-top">
         <div>
@@ -518,7 +548,9 @@ function renderWorkers() {
         </div>
       </div>
       <div class="entry-actions">
-        <span class="entry-meta" style="margin:0;">Paid: <b>${formatINR(paid)}</b></span>
+        <span class="entry-meta" style="margin:0;">
+          📅 <b>${totalDays} ${lang === 'te' ? 'రోజులు' : 'Days'}</b> • Paid: <b>${formatINR(paid)}</b>
+        </span>
         <div style="display:flex;gap:8px;align-items:center;">
           ${editable ? `<button class="mini-btn" onclick="openEditWorker('${w.id}')">${t('edit')}</button>` : ''}
           <button class="btn-sm primary" onclick="openWorkerLedger('${w.id}')">${t('viewLedger')}</button>
@@ -612,7 +644,7 @@ function runAutoCalculator() {
   setTxt('calcGrandTotal', grandTotal);
 }
 
-// ---------- 1. INLINE EDITABLE & AUTO-CALC TABLE: S.No | Mestri | Kuli | Amount | Save ----------
+// ---------- 1. INLINE EDITABLE & AUTO-CALC TABLE: S.No | Mestri | Kuli | Amount | Status | Save ----------
 function renderWorkerDaysSummary() {
   const card = document.getElementById('workerDaysSummaryCard');
   const tbody = document.getElementById('workerDaysSummaryBody');
@@ -648,7 +680,8 @@ function renderWorkerDaysSummary() {
         date: a.date,
         mestri: 0,
         kuli: 0,
-        amount: 0
+        amount: 0,
+        status: 'paid'
       };
     }
     const w = getWorker(a.workerId);
@@ -699,7 +732,8 @@ function renderWorkerDaysSummary() {
       date: e.date,
       mestri: mCount,
       kuli: kCount,
-      amount: Number(e.amount || 0)
+      amount: Number(e.amount || 0),
+      status: e.status || 'paid'
     };
   });
 
@@ -732,6 +766,12 @@ function renderWorkerDaysSummary() {
             style="width:76px; padding:4px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-weight:700;" />
         </td>
         <td>
+          <select id="inStatus-${rowKey}" style="padding:4px; border:1px solid #cbd5e1; border-radius:6px; font-weight:700; font-size:11.5px; color:${r.status === 'pending' ? '#dc2626' : '#16a34a'};">
+            <option value="paid" ${r.status !== 'pending' ? 'selected' : ''}>Paid</option>
+            <option value="pending" ${r.status === 'pending' ? 'selected' : ''}>Unpaid</option>
+          </select>
+        </td>
+        <td>
           <button type="button" class="mini-btn" style="background:#0f4c5c; color:#fff; padding:5px 8px;"
             onclick="saveInlineSummaryRow('${rowKey}', '${r.type}', '${escapeHTML(r.entryId || '')}', '${escapeHTML(r.siteId)}', '${escapeHTML(r.date)}')">
             💾
@@ -739,7 +779,7 @@ function renderWorkerDaysSummary() {
         </td>
       </tr>
     `;
-  }).join('') : `<tr><td colspan="5">ఈ నెలలో డేటా లేదు. కింద + Add తో యాడ్ చేయండి.</td></tr>`;
+  }).join('') : `<tr><td colspan="6">ఈ నెలలో డేటా లేదు. కింద + Add తో యాడ్ చేయండి.</td></tr>`;
 
   const moneyReceived = entriesList
     .filter(e =>
@@ -756,19 +796,18 @@ function renderWorkerDaysSummary() {
         <td>${totalMestri}</td>
         <td>${totalKuli}</td>
         <td>${formatINR(totalAmount)}</td>
-        <td></td>
+        <td colspan="2"></td>
       </tr>
       <tr>
         <td colspan="4" style="text-align:right; color:#16a34a; font-weight:700;">
           ${activeSiteId === 'all' ? 'All Sites Money Received:' : 'Site Money Received:'}
         </td>
-        <td style="color:#16a34a; font-size:14px; font-weight:800;">${formatINR(moneyReceived)}</td>
+        <td colspan="2" style="color:#16a34a; font-size:14px; font-weight:800;">${formatINR(moneyReceived)}</td>
       </tr>
     `;
   }
 }
 
-// Inline Auto-Calculate Amount from Mestri + Kuli counts using Quick Auto Calculator rates
 window.autoCalcInlineRow = function(rowKey) {
   const mCount = Number(document.getElementById(`inMestri-${rowKey}`)?.value || 0);
   const kCount = Number(document.getElementById(`inKuli-${rowKey}`)?.value || 0);
@@ -786,6 +825,7 @@ window.saveInlineSummaryRow = async function(rowKey, type, entryId, siteId, date
   const newMestri = Number(document.getElementById(`inMestri-${rowKey}`)?.value || 0);
   const newKuli = Number(document.getElementById(`inKuli-${rowKey}`)?.value || 0);
   const newAmount = Number(document.getElementById(`inAmt-${rowKey}`)?.value || 0);
+  const newStatus = document.getElementById(`inStatus-${rowKey}`)?.value || 'paid';
 
   if (type === 'entry' && entryId) {
     const qtyLabel = newMestri > 0 && newKuli > 0
@@ -793,7 +833,7 @@ window.saveInlineSummaryRow = async function(rowKey, type, entryId, siteId, date
       : (newMestri > 0 ? `${newMestri}` : `${newKuli}`);
     await api(`/api/entries/${entryId}`, {
       method: 'PUT',
-      body: JSON.stringify({ amount: newAmount, qty: qtyLabel })
+      body: JSON.stringify({ amount: newAmount, qty: qtyLabel, status: newStatus })
     });
   } else {
     const recs = (state.attendance || []).filter(a => a.siteId === siteId && a.date === dateStr && (a.status === 'present' || a.status === 'half'));
@@ -839,6 +879,7 @@ window.addQuickLaborRow = async function() {
   const mCount = Number(document.getElementById('quickLaborMestri')?.value || 0);
   const kCount = Number(document.getElementById('quickLaborKuli')?.value || 0);
   const amount = Number(document.getElementById('quickLaborAmt')?.value || 0);
+  const status = document.getElementById('quickLaborStatus')?.value || 'paid';
 
   if (!amount && !mCount && !kCount) {
     alert(lang === 'te' ? 'దయచేసి Mestri / Kuli లేదా Amount నమోదు చేయండి.' : 'Please enter Mestri / Kuli or Amount.');
@@ -861,7 +902,7 @@ window.addQuickLaborRow = async function() {
       workerId: label,
       amount,
       qty: qtyStr,
-      status: 'paid',
+      status,
       notes: 'Added from Sites table'
     })
   });
@@ -917,6 +958,12 @@ function renderMaterialsSummaryTable() {
             style="width:82px; padding:4px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-weight:700;" />
         </td>
         <td>
+          <select id="matStatus-${idSafe}" style="padding:4px; border:1px solid #cbd5e1; border-radius:6px; font-weight:700; font-size:11.5px; color:${e.status === 'pending' ? '#dc2626' : '#16a34a'};">
+            <option value="paid" ${e.status !== 'pending' ? 'selected' : ''}>Paid</option>
+            <option value="pending" ${e.status === 'pending' ? 'selected' : ''}>Unpaid</option>
+          </select>
+        </td>
+        <td>
           <button type="button" class="mini-btn" style="background:#0f4c5c; color:#fff; padding:5px 8px;"
             onclick="saveInlineMaterialRow('${idSafe}')">
             💾
@@ -924,14 +971,14 @@ function renderMaterialsSummaryTable() {
         </td>
       </tr>
     `;
-  }).join('') : `<tr><td colspan="5">ఈ నెలలో మెటీరియల్ / ఇతర ఖర్చుల ఎంట్రీలు లేవు. కింద + Add తో యాడ్ చేయండి.</td></tr>`;
+  }).join('') : `<tr><td colspan="6">ఈ నెలలో మెటీరియల్ / ఇతర ఖర్చుల ఎంట్రీలు లేవు. కింద + Add తో యాడ్ చేయండి.</td></tr>`;
 
   if (tfoot) {
     tfoot.innerHTML = `
       <tr>
         <td colspan="3" style="text-align:right;">మొత్తం (Total Materials &amp; Other):</td>
         <td>${formatINR(totalAmount)}</td>
-        <td></td>
+        <td colspan="2"></td>
       </tr>
     `;
   }
@@ -942,6 +989,7 @@ window.saveInlineMaterialRow = async function(entryId) {
   const newLabel = document.getElementById(`matItem-${entryId}`)?.value.trim();
   const newQty = document.getElementById(`matQty-${entryId}`)?.value.trim() || '';
   const newAmount = Number(document.getElementById(`matAmt-${entryId}`)?.value || 0);
+  const newStatus = document.getElementById(`matStatus-${entryId}`)?.value || 'paid';
 
   if (!newLabel) {
     alert(lang === 'te' ? 'ఐటమ్ పేరు ఖాళీగా ఉండకూడదు.' : 'Item name cannot be empty.');
@@ -953,7 +1001,8 @@ window.saveInlineMaterialRow = async function(entryId) {
     body: JSON.stringify({
       itemLabel: newLabel,
       qty: newQty,
-      amount: newAmount
+      amount: newAmount,
+      status: newStatus
     })
   });
   await refreshState();
@@ -965,6 +1014,7 @@ window.addQuickMaterialRow = async function() {
   const itemLabel = document.getElementById('quickMatItem')?.value.trim();
   const qty = document.getElementById('quickMatQty')?.value.trim() || '';
   const amount = Number(document.getElementById('quickMatAmt')?.value || 0);
+  const status = document.getElementById('quickMatStatus')?.value || 'paid';
 
   if (!itemLabel || !amount) {
     alert(lang === 'te' ? 'దయచేసి ఐటమ్ పేరు మరియు Amount నమోదు చేయండి.' : 'Please enter Item name and Amount.');
@@ -985,7 +1035,7 @@ window.addQuickMaterialRow = async function() {
       workerId: '',
       amount,
       qty,
-      status: 'paid',
+      status,
       notes: 'Added from Materials table'
     })
   });
@@ -1121,6 +1171,7 @@ function renderHistory() {
   }
 }
 
+// ---------- ADMIN TAB (Activity Log with Edit Button) ----------
 function renderUsersAndActivity() {
   if (!isAdmin()) return;
 
@@ -1172,13 +1223,21 @@ function renderUsersAndActivity() {
   const logEl = document.getElementById('activityLogList');
   if (logEl) {
     logEl.innerHTML = (state.activity || []).length
-      ? state.activity.map(a => `
-          <div class="item-card" style="padding:10px 12px;">
-            <div class="entry-title" style="font-size:12.5px;">@${escapeHTML(a.username)} • <span style="color:var(--accent);">${escapeHTML(a.action)}</span></div>
-            <div class="entry-meta">${escapeHTML(a.details)}</div>
-            <div class="entry-meta" style="font-size:10.5px;">🕒 ${escapeHTML(a.timestamp)}</div>
-          </div>
-        `).join('')
+      ? state.activity.map(a => {
+          const isEntryAction = String(a.action || '').includes('ENTRY');
+          return `
+            <div class="item-card" style="padding:10px 12px;">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                <div>
+                  <div class="entry-title" style="font-size:12.5px;">@${escapeHTML(a.username)} • <span style="color:var(--accent);">${escapeHTML(a.action)}</span></div>
+                  <div class="entry-meta">${escapeHTML(a.details)}</div>
+                  <div class="entry-meta" style="font-size:10.5px;">🕒 ${escapeHTML(a.timestamp)}</div>
+                </div>
+                ${isEntryAction ? `<button type="button" class="mini-btn" onclick="switchTab('history')">${t('edit')}</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('')
       : `<div class="empty-state">No activity yet.</div>`;
   }
 
@@ -1635,6 +1694,7 @@ document.getElementById('prevDayBtn')?.addEventListener('click', () => {
   const d = new Date(selectedDate + 'T00:00:00');
   d.setDate(d.getDate() - 1);
   selectedDate = d.toISOString().split('T')[0];
+  homeViewMode = 'day';
   renderHome();
 });
 
@@ -1642,12 +1702,14 @@ document.getElementById('nextDayBtn')?.addEventListener('click', () => {
   const d = new Date(selectedDate + 'T00:00:00');
   d.setDate(d.getDate() + 1);
   selectedDate = d.toISOString().split('T')[0];
+  homeViewMode = 'day';
   renderHome();
 });
 
 document.getElementById('datePicker')?.addEventListener('change', e => {
   if (e.target.value) {
     selectedDate = e.target.value;
+    homeViewMode = 'day';
     renderHome();
   }
 });
