@@ -1,5 +1,5 @@
 // Sai Pooja Constructions v6 — Complete app.js
-// Features: Admin / Supervisor / Client + Camera + Editable Worker + Inline Edit (Mestri/Kuli & Materials)
+// Features: Inline Auto-Calc (Mestri + Kuli -> Amount) + Quick Add Rows + Inline Edit + Camera + Editable Worker
 const LANG_KEY = 'sai_pooja_lang';
 
 const I18N = {
@@ -612,7 +612,7 @@ function runAutoCalculator() {
   setTxt('calcGrandTotal', grandTotal);
 }
 
-// ---------- 1. INLINE EDITABLE TABLE: S.No | Mestri | Kuli | Amount | Save ----------
+// ---------- 1. INLINE EDITABLE & AUTO-CALC TABLE: S.No | Mestri | Kuli | Amount | Save ----------
 function renderWorkerDaysSummary() {
   const card = document.getElementById('workerDaysSummaryCard');
   const tbody = document.getElementById('workerDaysSummaryBody');
@@ -662,7 +662,7 @@ function renderWorkerDaysSummary() {
     groups[key].amount += Number(a.wage || 0);
   });
 
-  // Add Expense Entry లో సేవ్ చేసిన Labor ఎంట్రీలను కూడా కలపడం
+  // Add Expense Entry లో లేదా Quick Add లో సేవ్ చేసిన Labor ఎంట్రీలను కూడా కలపడం
   const laborEntries = entriesList.filter(e =>
     e.entryType !== 'collection' &&
     e.category === 'labor' &&
@@ -673,9 +673,23 @@ function renderWorkerDaysSummary() {
   laborEntries.forEach(e => {
     const w = getWorker(e.workerId);
     const workerLabel = w ? getWorkerName(w) : (e.workerId || e.itemLabel || e.date);
-    const qtyNum = parseFloat(String(e.qty || '1')) || 1;
-    const itemStr = `${e.itemKey || ''} ${e.itemLabel || ''} ${workerLabel}`.toLowerCase();
-    const isMestri = itemStr.includes('mason') || itemStr.includes('mestri') || itemStr.includes('మేస్త్రీ');
+    const qtyStr = String(e.qty || '');
+    let mCount = 0;
+    let kCount = 0;
+
+    if (qtyStr.includes('M') || qtyStr.includes('K')) {
+      const mMatch = qtyStr.match(/([\d.]+)\s*M/i);
+      const kMatch = qtyStr.match(/([\d.]+)\s*K/i);
+      mCount = mMatch ? parseFloat(mMatch[1]) : 0;
+      kCount = kMatch ? parseFloat(kMatch[1]) : 0;
+    } else {
+      const qtyNum = parseFloat(qtyStr || '1') || 1;
+      const itemStr = `${e.itemKey || ''} ${e.itemLabel || ''} ${workerLabel}`.toLowerCase();
+      const isMestri = itemStr.includes('mason') || itemStr.includes('mestri') || itemStr.includes('మేస్త్రీ');
+      mCount = isMestri ? qtyNum : 0;
+      kCount = isMestri ? 0 : qtyNum;
+    }
+
     const key = `exp-${e.id}`;
     groups[key] = {
       type: 'entry',
@@ -683,8 +697,8 @@ function renderWorkerDaysSummary() {
       label: `${workerLabel} (${e.date})`,
       siteId: e.siteId,
       date: e.date,
-      mestri: isMestri ? qtyNum : 0,
-      kuli: isMestri ? 0 : qtyNum,
+      mestri: mCount,
+      kuli: kCount,
       amount: Number(e.amount || 0)
     };
   });
@@ -704,11 +718,13 @@ function renderWorkerDaysSummary() {
         <td><b>${idx + 1}</b></td>
         <td>
           <input type="number" id="inMestri-${rowKey}" value="${r.mestri}" min="0" step="0.5"
+            oninput="autoCalcInlineRow('${rowKey}')"
             style="width:52px; padding:4px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-weight:700;" />
           <br><small style="color:#64748b;">${escapeHTML(r.label)}</small>
         </td>
         <td>
           <input type="number" id="inKuli-${rowKey}" value="${r.kuli}" min="0" step="0.5"
+            oninput="autoCalcInlineRow('${rowKey}')"
             style="width:52px; padding:4px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-weight:700;" />
         </td>
         <td>
@@ -723,7 +739,7 @@ function renderWorkerDaysSummary() {
         </td>
       </tr>
     `;
-  }).join('') : `<tr><td colspan="5">ఈ నెలలో డేటా లేదు.</td></tr>`;
+  }).join('') : `<tr><td colspan="5">ఈ నెలలో డేటా లేదు. కింద + Add తో యాడ్ చేయండి.</td></tr>`;
 
   const moneyReceived = entriesList
     .filter(e =>
@@ -751,6 +767,19 @@ function renderWorkerDaysSummary() {
     `;
   }
 }
+
+// Inline Auto-Calculate Amount from Mestri + Kuli counts using Quick Auto Calculator rates
+window.autoCalcInlineRow = function(rowKey) {
+  const mCount = Number(document.getElementById(`inMestri-${rowKey}`)?.value || 0);
+  const kCount = Number(document.getElementById(`inKuli-${rowKey}`)?.value || 0);
+  const mRate = Number(document.getElementById('calcMestriRate')?.value || 1000);
+  const kRate = Number(document.getElementById('calcKuliRate')?.value || 600);
+
+  const amtInput = document.getElementById(`inAmt-${rowKey}`);
+  if (amtInput) {
+    amtInput.value = (mCount * mRate) + (kCount * kRate);
+  }
+};
 
 window.saveInlineSummaryRow = async function(rowKey, type, entryId, siteId, dateStr) {
   if (!canEdit()) return;
@@ -791,6 +820,56 @@ window.saveInlineSummaryRow = async function(rowKey, type, entryId, siteId, date
       });
     }
   }
+  await refreshState();
+};
+
+// Quick Add Row under Mestri/Kuli table
+window.autoCalcQuickLabor = function() {
+  const mCount = Number(document.getElementById('quickLaborMestri')?.value || 0);
+  const kCount = Number(document.getElementById('quickLaborKuli')?.value || 0);
+  const mRate = Number(document.getElementById('calcMestriRate')?.value || 1000);
+  const kRate = Number(document.getElementById('calcKuliRate')?.value || 600);
+  const amtEl = document.getElementById('quickLaborAmt');
+  if (amtEl) amtEl.value = (mCount * mRate) + (kCount * kRate);
+};
+
+window.addQuickLaborRow = async function() {
+  if (!canEdit()) return;
+  const label = document.getElementById('quickLaborName')?.value.trim() || (lang === 'te' ? 'మేస్త్రీ & కూలీ' : 'Mestri & Kuli');
+  const mCount = Number(document.getElementById('quickLaborMestri')?.value || 0);
+  const kCount = Number(document.getElementById('quickLaborKuli')?.value || 0);
+  const amount = Number(document.getElementById('quickLaborAmt')?.value || 0);
+
+  if (!amount && !mCount && !kCount) {
+    alert(lang === 'te' ? 'దయచేసి Mestri / Kuli లేదా Amount నమోదు చేయండి.' : 'Please enter Mestri / Kuli or Amount.');
+    return;
+  }
+
+  const siteId = activeSiteId !== 'all' ? activeSiteId : (state.sites[0] ? state.sites[0].id : 'site-1');
+  const qtyStr = mCount > 0 && kCount > 0 ? `${mCount}M + ${kCount}K` : (mCount > 0 ? `${mCount}` : `${kCount}`);
+  const itemKey = mCount > 0 ? 'mason' : 'helpers';
+
+  await api('/api/entries', {
+    method: 'POST',
+    body: JSON.stringify({
+      date: selectedDate || todayISO(),
+      siteId,
+      category: 'labor',
+      entryType: 'expense',
+      itemKey,
+      itemLabel: label,
+      workerId: label,
+      amount,
+      qty: qtyStr,
+      status: 'paid',
+      notes: 'Added from Sites table'
+    })
+  });
+
+  ['quickLaborName', 'quickLaborMestri', 'quickLaborKuli', 'quickLaborAmt'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
   await refreshState();
 };
 
@@ -845,7 +924,7 @@ function renderMaterialsSummaryTable() {
         </td>
       </tr>
     `;
-  }).join('') : `<tr><td colspan="5">ఈ నెలలో మెటీరియల్ / ఇతర ఖర్చుల ఎంట్రీలు లేవు.</td></tr>`;
+  }).join('') : `<tr><td colspan="5">ఈ నెలలో మెటీరియల్ / ఇతర ఖర్చుల ఎంట్రీలు లేవు. కింద + Add తో యాడ్ చేయండి.</td></tr>`;
 
   if (tfoot) {
     tfoot.innerHTML = `
@@ -876,6 +955,44 @@ window.saveInlineMaterialRow = async function(entryId) {
       qty: newQty,
       amount: newAmount
     })
+  });
+  await refreshState();
+};
+
+// Quick Add Row under Materials table
+window.addQuickMaterialRow = async function() {
+  if (!canEdit()) return;
+  const itemLabel = document.getElementById('quickMatItem')?.value.trim();
+  const qty = document.getElementById('quickMatQty')?.value.trim() || '';
+  const amount = Number(document.getElementById('quickMatAmt')?.value || 0);
+
+  if (!itemLabel || !amount) {
+    alert(lang === 'te' ? 'దయచేసి ఐటమ్ పేరు మరియు Amount నమోదు చేయండి.' : 'Please enter Item name and Amount.');
+    return;
+  }
+
+  const siteId = activeSiteId !== 'all' ? activeSiteId : (state.sites[0] ? state.sites[0].id : 'site-1');
+
+  await api('/api/entries', {
+    method: 'POST',
+    body: JSON.stringify({
+      date: selectedDate || todayISO(),
+      siteId,
+      category: 'materials',
+      entryType: 'expense',
+      itemKey: 'custom',
+      itemLabel,
+      workerId: '',
+      amount,
+      qty,
+      status: 'paid',
+      notes: 'Added from Materials table'
+    })
+  });
+
+  ['quickMatItem', 'quickMatQty', 'quickMatAmt'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
   });
   await refreshState();
 };
@@ -1123,7 +1240,6 @@ function populateEntryDropdowns() {
   const es = document.getElementById('entrySite');
   if (es) es.innerHTML = state.sites.map(s => `<option value="${s.id}">${escapeHTML(s.name)}</option>`).join('');
 
-  // Editable text input suggestions (datalist)
   const dl = document.getElementById('workerSuggestions');
   if (dl) {
     dl.innerHTML = state.workers
@@ -1557,7 +1673,10 @@ document.getElementById('summaryMonthPicker')?.addEventListener('change', e => {
 });
 
 ['calcMestriCount', 'calcMestriRate', 'calcKuliCount', 'calcKuliRate', 'calcDays'].forEach(id => {
-  document.getElementById(id)?.addEventListener('input', runAutoCalculator);
+  document.getElementById(id)?.addEventListener('input', () => {
+    runAutoCalculator();
+    autoCalcQuickLabor();
+  });
 });
 
 document.getElementById('adminAttDateFilter')?.addEventListener('change', e => {
