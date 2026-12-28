@@ -616,10 +616,19 @@
           <label data-i18n="lblItemNote">ఐటమ్ / వివరాలు</label>
           <input type="text" id="entryItemLabel" required />
         </div>
+
+        <!-- EDITABLE WORKER INPUT (Dropdown replaced with editable text input) -->
         <div class="form-group">
           <label data-i18n="lblWorker">వర్కర్ (మేస్త్రీ / కూలీ)</label>
-          <select id="entryWorker"></select>
+          <input
+            type="text"
+            id="entryWorker"
+            list="workerSuggestions"
+            placeholder="వర్కర్ పేరు టైప్ చేయండి (లేదా ఎడిట్ చేయండి)..."
+          />
+          <datalist id="workerSuggestions"></datalist>
         </div>
+
         <div class="form-row">
           <div class="form-group">
             <label data-i18n="lblAmount">మొత్తం (₹)</label>
@@ -627,7 +636,7 @@
           </div>
           <div class="form-group">
             <label data-i18n="lblQty">పరిమాణం / రోజులు</label>
-            <input type="text" id="entryQty" placeholder="e.g. 50 bags" />
+            <input type="text" id="entryQty" placeholder="e.g. 50 bags / 2 days" />
           </div>
         </div>
         <div class="form-group">
