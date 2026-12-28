@@ -107,7 +107,7 @@
       width: 100%;
       border-collapse: collapse;
       font-size: 12.5px;
-      min-width: 480px;
+      min-width: 520px;
     }
 
     .weekly-table th,
@@ -143,7 +143,8 @@
       border-top: 1px dashed #cbd5e1;
     }
 
-    .quick-add-row input {
+    .quick-add-row input,
+    .quick-add-row select {
       padding: 6px 8px;
       border: 1px solid #cbd5e1;
       border-radius: 6px;
@@ -263,11 +264,11 @@
         </div>
 
         <div class="kpi-grid">
-          <div class="kpi-card primary">
+          <div class="kpi-card primary" style="cursor:pointer;" onclick="setHomeViewMode('day')">
             <span class="kpi-label" data-i18n="dayTotal">ఈ రోజు ఖర్చు</span>
             <strong class="kpi-value" id="dayTotalVal">₹0</strong>
           </div>
-          <div class="kpi-card secondary">
+          <div class="kpi-card secondary" id="weekTotalCard" style="cursor:pointer;" onclick="setHomeViewMode('week')">
             <span class="kpi-label" data-i18n="weekTotal">వారం ఖర్చు (7 రోజులు)</span>
             <strong class="kpi-value" id="weekTotalVal">₹0</strong>
           </div>
@@ -284,7 +285,7 @@
         <div class="info-banner" id="siteAddressBanner"></div>
 
         <div class="section-header">
-          <h2 data-i18n="dayEntries">ఈ రోజు ఎంట్రీలు</h2>
+          <h2 id="homeEntriesHeading" data-i18n="dayEntries">ఈ రోజు ఎంట్రీలు</h2>
           <span class="badge" id="dayEntryCount">0</span>
         </div>
         <div id="dayEntriesList" class="entry-list"></div>
@@ -340,7 +341,7 @@
           <button class="btn-sm primary admin-only" id="openAddSiteBtn" data-i18n="addSite">+ కొత్త సైట్</button>
         </div>
 
-        <!-- 1. MESTRI / KULI TABLE + AUTO CALCULATOR + INLINE EDIT + QUICK ADD -->
+        <!-- 1. MESTRI / KULI TABLE + AUTO CALCULATOR + INLINE EDIT + PAID/UNPAID + QUICK ADD -->
         <div class="panel-card staff-only" id="workerDaysSummaryCard" style="margin-bottom: 16px;">
           <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:0;">
             <h3 style="margin:0;">📊 మేస్త్రీ / కూలీ లెక్క &amp; ఆటో క్యాలిక్యులేటర్</h3>
@@ -382,11 +383,12 @@
             <table class="weekly-table">
               <thead>
                 <tr>
-                  <th style="width:55px;">S.No</th>
+                  <th style="width:45px;">S.No</th>
                   <th>Mestri (మేస్త్రీ)</th>
                   <th>Kuli (కూలీ)</th>
                   <th>Amount (₹)</th>
-                  <th style="width:65px;">Save</th>
+                  <th style="width:85px;">Status</th>
+                  <th style="width:55px;">Save</th>
                 </tr>
               </thead>
               <tbody id="workerDaysSummaryBody"></tbody>
@@ -397,14 +399,18 @@
           <!-- QUICK ADD ROW: MESTRI / KULI -->
           <div class="quick-add-row">
             <input type="text" id="quickLaborName" placeholder="పేరు / వివరాలు" style="flex:1; min-width:110px;" />
-            <input type="number" id="quickLaborMestri" placeholder="Mestri" min="0" step="0.5" oninput="autoCalcQuickLabor()" style="width:68px; text-align:center;" />
-            <input type="number" id="quickLaborKuli" placeholder="Kuli" min="0" step="0.5" oninput="autoCalcQuickLabor()" style="width:68px; text-align:center;" />
-            <input type="number" id="quickLaborAmt" placeholder="Amount ₹" min="0" step="any" style="width:92px; text-align:center; font-weight:700;" />
+            <input type="number" id="quickLaborMestri" placeholder="Mestri" min="0" step="0.5" oninput="autoCalcQuickLabor()" style="width:65px; text-align:center;" />
+            <input type="number" id="quickLaborKuli" placeholder="Kuli" min="0" step="0.5" oninput="autoCalcQuickLabor()" style="width:65px; text-align:center;" />
+            <input type="number" id="quickLaborAmt" placeholder="Amount ₹" min="0" step="any" style="width:86px; text-align:center; font-weight:700;" />
+            <select id="quickLaborStatus">
+              <option value="paid">Paid</option>
+              <option value="pending">Unpaid</option>
+            </select>
             <button type="button" class="btn-sm primary" onclick="addQuickLaborRow()">+ Add</button>
           </div>
         </div>
 
-        <!-- 2. MATERIALS & OTHER EXPENSES TABLE + INLINE EDIT + QUICK ADD -->
+        <!-- 2. MATERIALS & OTHER EXPENSES TABLE + INLINE EDIT + PAID/UNPAID + QUICK ADD -->
         <div class="panel-card staff-only" id="materialsSummaryCard" style="margin-bottom: 16px;">
           <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:0;">
             <h3 style="margin:0;">🧱 Materials &amp; Other Expenses (సిమెంట్, ఇటుకలు, ఇసుక...)</h3>
@@ -414,11 +420,12 @@
             <table class="weekly-table">
               <thead>
                 <tr>
-                  <th style="width:55px;">S.No</th>
+                  <th style="width:45px;">S.No</th>
                   <th>Item (మెటీరియల్ / వివరాలు)</th>
                   <th>Qty (బస్తాలు / లోడ్లు)</th>
                   <th>Amount (₹)</th>
-                  <th style="width:65px;">Save</th>
+                  <th style="width:85px;">Status</th>
+                  <th style="width:55px;">Save</th>
                 </tr>
               </thead>
               <tbody id="materialsSummaryBody"></tbody>
@@ -437,8 +444,12 @@
               <option value="Steel (TMT Bars)"></option>
               <option value="Transport & Unloading"></option>
             </datalist>
-            <input type="text" id="quickMatQty" placeholder="Qty (50 bags)" style="width:90px; text-align:center;" />
-            <input type="number" id="quickMatAmt" placeholder="Amount ₹" min="0" step="any" style="width:92px; text-align:center; font-weight:700;" />
+            <input type="text" id="quickMatQty" placeholder="Qty (50 bags)" style="width:86px; text-align:center;" />
+            <input type="number" id="quickMatAmt" placeholder="Amount ₹" min="0" step="any" style="width:86px; text-align:center; font-weight:700;" />
+            <select id="quickMatStatus">
+              <option value="paid">Paid</option>
+              <option value="pending">Unpaid</option>
+            </select>
             <button type="button" class="btn-sm primary" onclick="addQuickMaterialRow()">+ Add</button>
           </div>
         </div>
