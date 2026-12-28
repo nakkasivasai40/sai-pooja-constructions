@@ -11,7 +11,47 @@
   <meta name="apple-mobile-web-app-title" content="Sai Pooja" />
   <link rel="stylesheet" href="/static/style.css" />
   <style>
-    /* ---------- AUTO CALCULATOR & SUMMARY TABLE ---------- */
+    /* ---------- LOGIN SCREEN WITH HOUSE BACKGROUND IMAGE ---------- */
+    .login-screen {
+      position: relative;
+      min-height: 100vh;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      box-sizing: border-box;
+      background-image: url('https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1600&q=80');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+    }
+
+    .login-bg-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(15, 76, 92, 0.72), rgba(15, 23, 42, 0.65));
+      z-index: 0;
+    }
+
+    .login-card-wrap {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 420px;
+    }
+
+    .login-form-card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius: 16px;
+      padding: 22px 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+    }
+
+    /* ---------- AUTO CALCULATOR & SUMMARY TABLES ---------- */
     .auto-calc-box {
       background: #f0f9ff;
       border: 1px solid #bae6fd;
@@ -67,7 +107,7 @@
       width: 100%;
       border-collapse: collapse;
       font-size: 12.5px;
-      min-width: 680px;
+      min-width: 480px;
     }
 
     .weekly-table th,
@@ -83,10 +123,8 @@
       font-weight: 600;
     }
 
-    .weekly-table td:first-child {
+    .weekly-table td:nth-child(2) {
       text-align: left;
-      font-weight: 600;
-      background: #f8fafc;
     }
 
     .weekly-table tfoot td {
@@ -95,14 +133,19 @@
       color: #0f172a;
     }
 
-    .weekly-due-pos {
-      color: #dc2626;
-      font-weight: 700;
+    /* ---------- ROLE VISIBILITY ---------- */
+    body.role-client .staff-only {
+      display: none !important;
     }
 
-    .weekly-due-zero {
-      color: #16a34a;
-      font-weight: 700;
+    body.role-client .admin-only,
+    body.role-supervisor .admin-only {
+      display: none !important;
+    }
+
+    body.role-admin .staff-only,
+    body.role-supervisor .staff-only {
+      display: block;
     }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -251,6 +294,7 @@
 
         <div id="workersList" class="card-list"></div>
 
+        <!-- DAILY ATTENDANCE (Admin & Supervisor ONLY) -->
         <div class="panel-card staff-only" id="attendanceSection" style="margin-top: 14px;">
           <div class="section-header" style="margin-top: 0;">
             <h3 data-i18n="attendanceTitle" style="margin: 0;">📅 రోజువారీ హాజరు (Attendance)</h3>
@@ -277,14 +321,13 @@
           <button class="btn-sm primary admin-only" id="openAddSiteBtn" data-i18n="addSite">+ కొత్త సైట్</button>
         </div>
 
-        <!-- SITE-WISE MESTRI & KULI DAYS SUMMARY + AUTO CALCULATOR (Sites పైన) -->
+        <!-- 1. MESTRI / KULI TABLE + AUTO CALCULATOR -->
         <div class="panel-card staff-only" id="workerDaysSummaryCard" style="margin-bottom: 16px;">
           <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:0;">
-            <h3 style="margin:0;">📊 సైట్‌లో మేస్త్రీ / కూలీ రోజుల లెక్క &amp; ఆటో క్యాలిక్యులేటర్</h3>
+            <h3 style="margin:0;">📊 మేస్త్రీ / కూలీ లెక్క &amp; ఆటో క్యాలిక్యులేటర్</h3>
             <input type="month" id="summaryMonthPicker" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px;" />
           </div>
 
-          <!-- QUICK AUTO CALCULATOR -->
           <div class="auto-calc-box">
             <div class="calc-title">🧮 Quick Auto Calculator (కూలీ లెక్కింపు)</div>
             <div class="calc-grid">
@@ -316,23 +359,42 @@
             </div>
           </div>
 
-          <!-- FRIENDLY SUMMARY TABLE -->
           <div style="overflow-x:auto; margin-top:12px;">
             <table class="weekly-table">
               <thead>
                 <tr>
-                  <th>పేరు (Name)</th>
-                  <th>పని రకం (Role)</th>
-                  <th>పూర్తి రోజులు (P)</th>
-                  <th>సగం రోజులు (H)</th>
-                  <th>మొత్తం రోజులు (Total)</th>
-                  <th>మొత్తం కూలీ (₹)</th>
-                  <th>ఇచ్చినది (Paid)</th>
-                  <th>బాకీ (Due)</th>
+                  <th style="width:55px;">S.No</th>
+                  <th>Mestri (మేస్త్రీ)</th>
+                  <th>Kuli (కూలీ)</th>
+                  <th>Amount (₹)</th>
+                  <th style="width:65px;">Edit</th>
                 </tr>
               </thead>
               <tbody id="workerDaysSummaryBody"></tbody>
               <tfoot id="workerDaysSummaryFoot"></tfoot>
+            </table>
+          </div>
+        </div>
+
+        <!-- 2. MATERIALS & OTHER EXPENSES TABLE -->
+        <div class="panel-card staff-only" id="materialsSummaryCard" style="margin-bottom: 16px;">
+          <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:0;">
+            <h3 style="margin:0;">🧱 Materials &amp; Other Expenses (సిమెంట్, ఇటుకలు, ఇసుక...)</h3>
+            <span class="badge" id="materialsSummaryCount">0</span>
+          </div>
+          <div style="overflow-x:auto; margin-top:10px;">
+            <table class="weekly-table">
+              <thead>
+                <tr>
+                  <th style="width:55px;">S.No</th>
+                  <th>Item (మెటీరియల్ / వివరాలు)</th>
+                  <th>Qty (బస్తాలు / లోడ్లు)</th>
+                  <th>Amount (₹)</th>
+                  <th style="width:65px;">Edit</th>
+                </tr>
+              </thead>
+              <tbody id="materialsSummaryBody"></tbody>
+              <tfoot id="materialsSummaryFoot"></tfoot>
             </table>
           </div>
         </div>
