@@ -666,21 +666,28 @@
           <button type="button" class="cat-tab" data-cat="other" data-i18n="catOther">ఇతర ఖర్చులు</button>
         </div>
 
-        <!-- WEEKLY LABOR SUMMARY (Paid vs Pending) -->
+        <!-- WEEKLY LABOR SUMMARY (Total Auto + Paid & Due Editable) -->
         <div id="modalWeeklyLaborBox" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px; margin-bottom:10px; font-size:12.5px;">
           <div style="font-weight:700; color:#0f4c5c; margin-bottom:6px;">📅 ఈ వారం కూలీ లెక్క (7 Days Labor Summary)</div>
           <div style="display:flex; justify-content:space-between; gap:6px; text-align:center;">
+            <!-- TOTAL: Automatic (Read-only) -->
             <div style="flex:1; background:#fff; padding:6px; border-radius:6px; border:1px solid #e2e8f0;">
               <div style="color:#64748b; font-size:11px;">మొత్తం (Total)</div>
-              <strong id="modalLaborWeekTotal" style="color:#0f172a;">₹0</strong>
+              <strong id="modalLaborWeekTotal" style="color:#0f172a; font-size:14px;">₹0</strong>
             </div>
+
+            <!-- PAID: Editable -->
             <div style="flex:1; background:#f0fdf4; padding:6px; border-radius:6px; border:1px solid #bbf7d0;">
-              <div style="color:#16a34a; font-size:11px;">తీసుకున్నది (Paid)</div>
-              <strong id="modalLaborWeekPaid" style="color:#15803d;">₹0</strong>
+              <label for="modalLaborWeekPaidInput" style="color:#16a34a; font-size:11px; display:block; margin-bottom:2px;">తీసుకున్నది (Paid ₹)</label>
+              <input type="number" id="modalLaborWeekPaidInput" min="0" step="any"
+                style="width:100%; padding:3px 4px; border:1px solid #86efac; border-radius:4px; text-align:center; font-weight:700; color:#15803d; background:#fff; box-sizing:border-box;" />
             </div>
+
+            <!-- DUE: Editable -->
             <div style="flex:1; background:#fef2f2; padding:6px; border-radius:6px; border:1px solid #fecaca;">
-              <div style="color:#dc2626; font-size:11px;">ఇవ్వాల్సింది (Due)</div>
-              <strong id="modalLaborWeekDue" style="color:#b91c1c;">₹0</strong>
+              <label for="modalLaborWeekDueInput" style="color:#dc2626; font-size:11px; display:block; margin-bottom:2px;">ఇవ్వాల్సింది (Due ₹)</label>
+              <input type="number" id="modalLaborWeekDueInput" min="0" step="any"
+                style="width:100%; padding:3px 4px; border:1px solid #fca5a5; border-radius:4px; text-align:center; font-weight:700; color:#b91c1c; background:#fff; box-sizing:border-box;" />
             </div>
           </div>
         </div>
