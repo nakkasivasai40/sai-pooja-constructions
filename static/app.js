@@ -595,7 +595,7 @@ function runAutoCalculator() {
   setTxt('calcGrandTotal', grandTotal);
 }
 
-// ---------- SIMPLE TABLE: S.No | Mestri | Kuli | Amount | Edit ----------
+// ---------- EXACT PICS FORMAT: S.No | Mestri | Kuli | Amount | Edit ----------
 function renderWorkerDaysSummary() {
   const card = document.getElementById('workerDaysSummaryCard');
   const tbody = document.getElementById('workerDaysSummaryBody');
@@ -618,6 +618,7 @@ function renderWorkerDaysSummary() {
     (!summaryMonth || String(a.date || '').startsWith(summaryMonth))
   );
 
+  // Single Site -> Date-wise rows | All Sites -> Site-wise rows
   const groups = {};
   filteredAtt.forEach(a => {
     const key = activeSiteId === 'all' ? a.siteId : a.date;
@@ -663,7 +664,7 @@ function renderWorkerDaysSummary() {
         </td>
       </tr>
     `;
-  }).join('') : `<tr><td colspan="5">ఈ నెలలో అటెండెన్స్ ఎంట్రీలు లేవు.</td></tr>`;
+  }).join('') : `<tr><td colspan="5">ఈ నెలలో డేటా లేదు.</td></tr>`;
 
   const moneyReceived = entriesList
     .filter(e =>
@@ -683,10 +684,10 @@ function renderWorkerDaysSummary() {
         <td></td>
       </tr>
       <tr>
-        <td colspan="4" style="text-align:right; color:#16a34a;">
+        <td colspan="4" style="text-align:right; color:#16a34a; font-weight:700;">
           ${activeSiteId === 'all' ? 'All Sites Money Received:' : 'Site Money Received:'}
         </td>
-        <td style="color:#16a34a; font-size:14px;">${formatINR(moneyReceived)}</td>
+        <td style="color:#16a34a; font-size:14px; font-weight:800;">${formatINR(moneyReceived)}</td>
       </tr>
     `;
   }
