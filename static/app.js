@@ -595,7 +595,7 @@ function runAutoCalculator() {
   setTxt('calcGrandTotal', grandTotal);
 }
 
-// ---------- SITE-WISE MESTRI & KULI DAYS SUMMARY ----------
+// ---------- SIMPLE TABLE: S.No | Mestri | Kuli | Amount | Edit ----------
 function renderWorkerDaysSummary() {
   const card = document.getElementById('workerDaysSummaryCard');
   const tbody = document.getElementById('workerDaysSummaryBody');
@@ -607,74 +607,205 @@ function renderWorkerDaysSummary() {
     return;
   }
   if (card) card.style.display = 'block';
-  if (!tbody || !monthInput) return;
+  if (!tbody) return;
 
-  if (!monthInput.value) monthInput.value = summaryMonth;
+  if (monthInput && !monthInput.value) monthInput.value = summaryMonth;
   const attList = state.attendance || [];
   const entriesList = state.entries || [];
 
-  let sumFull = 0, sumHalf = 0, sumTotalDays = 0;
-  let sumWage = 0, sumPaid = 0, sumDue = 0;
+  const filteredAtt = attList.filter(a =>
+    (activeSiteId === 'all' || a.siteId === activeSiteId) &&
+    (!summaryMonth || String(a.date || '').startsWith(summaryMonth))
+  );
 
-  tbody.innerHTML = (state.workers || []).map(w => {
-    const records = attList.filter(a =>
-      a.workerId === w.id &&
-      (activeSiteId === 'all' || a.siteId === activeSiteId) &&
-      (!summaryMonth || String(a.date || '').startsWith(summaryMonth))
-    );
+  const groups = {};
+  filteredAtt.forEach(a => {
+    const key = activeSiteId === 'all' ? a.siteId : a.date;
+    if (!groups[key]) {
+      groups[key] = {
+        label: activeSiteId === 'all' ? getSiteName(a.siteId) : a.date,
+        siteId: a.siteId,
+        date: a.date,
+        mestri: 0,
+        kuli: 0,
+        amount: 0
+      };
+    }
+    const w = getWorker(a.workerId);
+    const roleStr = w ? `${w.role || ''} ${w.role_te || ''}`.toLowerCase() : '';
+    const isMestri = roleStr.includes('mason') || roleStr.includes('mestri') || roleStr.includes('మేస్త్రీ');
+    const dayVal = a.status === 'present' ? 1 : (a.status === 'half' ? 0.5 : 0);
 
-    const fullDays = records.filter(a => a.status === 'present').length;
-    const halfDays = records.filter(a => a.status === 'half').length;
-    const totalDays = fullDays + (halfDays * 0.5);
-    const totalWage = records.reduce((s, a) => s + Number(a.wage || 0), 0);
+    if (isMestri) groups[key].mestri += dayVal;
+    else groups[key].kuli += dayVal;
 
-    const paid = entriesList
-      .filter(e =>
-        e.workerId === w.id &&
-        e.entryType !== 'collection' &&
-        e.status === 'paid' &&
-        (activeSiteId === 'all' || e.siteId === activeSiteId) &&
-        (!summaryMonth || String(e.date || '').startsWith(summaryMonth))
-      )
-      .reduce((s, e) => s + Number(e.amount || 0), 0);
+    groups[key].amount += Number(a.wage || 0);
+  });
 
-    const due = totalWage - paid;
+  const rows = Object.values(groups);
+  let totalMestri = 0, totalKuli = 0, totalAmount = 0;
 
-    sumFull += fullDays;
-    sumHalf += halfDays;
-    sumTotalDays += totalDays;
-    sumWage += totalWage;
-    sumPaid += paid;
-    sumDue += due;
-
+  tbody.innerHTML = rows.length ? rows.map((r, idx) => {
+    totalMestri += r.mestri;
+    totalKuli += r.kuli;
+    totalAmount += r.amount;
     return `
       <tr>
-        <td><b>${escapeHTML(getWorkerName(w))}</b></td>
-        <td>${escapeHTML(getWorkerRole(w))}</td>
-        <td style="color:#16a34a; font-weight:700;">${fullDays}</td>
-        <td style="color:#d97706; font-weight:700;">${halfDays}</td>
-        <td style="color:#0f4c5c; font-weight:800;">${totalDays}</td>
-        <td><b>${formatINR(totalWage)}</b></td>
-        <td style="color:#16a34a;"><b>${formatINR(paid)}</b></td>
-        <td class="${due > 0 ? 'weekly-due-pos' : 'weekly-due-zero'}">${formatINR(due)}</td>
+        <td><b>${idx + 1}</b></td>
+        <td><b>${r.mestri}</b><br><small style="color:#64748b;">${escapeHTML(r.label)}</small></td>
+        <td><b>${r.kuli}</b></td>
+        <td>
+          <b>${formatINR(r.amount)}</b>
+          <button type="button" class="mini-btn" style="margin-left:6px; padding:2px 6px; font-size:11px;" onclick="editSummaryAmount('${escapeHTML(r.siteId)}', '${escapeHTML(r.date)}', ${r.amount})">✏️</button>
+        </td>
+        <td>
+          <button type="button" class="mini-btn" onclick="editSummaryRow('${escapeHTML(r.siteId)}', '${escapeHTML(r.date)}')">${t('edit')}</button>
+        </td>
       </tr>
     `;
-  }).join('') || `<tr><td colspan="8">${t('noWorkers')}</td></tr>`;
+  }).join('') : `<tr><td colspan="5">ఈ నెలలో అటెండెన్స్ ఎంట్రీలు లేవు.</td></tr>`;
+
+  const moneyReceived = entriesList
+    .filter(e =>
+      e.entryType === 'collection' &&
+      (activeSiteId === 'all' || e.siteId === activeSiteId) &&
+      (!summaryMonth || String(e.date || '').startsWith(summaryMonth))
+    )
+    .reduce((sum, e) => sum + Number(e.amount || 0), 0);
 
   if (tfoot) {
     tfoot.innerHTML = `
       <tr>
-        <td colspan="2" style="text-align:right;">మొత్తం (Grand Total):</td>
-        <td>${sumFull}</td>
-        <td>${sumHalf}</td>
-        <td>${sumTotalDays}</td>
-        <td>${formatINR(sumWage)}</td>
-        <td style="color:#16a34a;">${formatINR(sumPaid)}</td>
-        <td class="${sumDue > 0 ? 'weekly-due-pos' : 'weekly-due-zero'}">${formatINR(sumDue)}</td>
+        <td>Total</td>
+        <td>${totalMestri}</td>
+        <td>${totalKuli}</td>
+        <td>${formatINR(totalAmount)}</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td colspan="4" style="text-align:right; color:#16a34a;">
+          ${activeSiteId === 'all' ? 'All Sites Money Received:' : 'Site Money Received:'}
+        </td>
+        <td style="color:#16a34a; font-size:14px;">${formatINR(moneyReceived)}</td>
       </tr>
     `;
   }
 }
+
+window.editSummaryRow = function(siteId, dateStr) {
+  if (!canEdit()) return;
+  if (siteId) activeSiteId = siteId;
+  if (dateStr) attendanceDate = dateStr;
+  switchTab('workers');
+  renderAttendance();
+  document.getElementById('attendanceSection')?.scrollIntoView({ behavior: 'smooth' });
+};
+
+window.editSummaryAmount = async function(siteId, dateStr, currentAmount) {
+  if (!canEdit()) return;
+  const newVal = prompt(
+    lang === 'te' ? `${dateStr} కొత్త మొత్తం (Amount ₹) నమోదు చేయండి:` : `Enter new total Amount (₹) for ${dateStr}:`,
+    currentAmount
+  );
+  if (newVal === null || newVal.trim() === '' || isNaN(Number(newVal))) return;
+  const newTotal = Number(newVal);
+
+  const recs = (state.attendance || []).filter(a => a.siteId === siteId && a.date === dateStr && (a.status === 'present' || a.status === 'half'));
+  if (!recs.length) {
+    alert(lang === 'te' ? 'అప్‌డేట్ చేయడానికి హాజరు (P/H) ఎంట్రీలు లేవు.' : 'No Present/Half attendance entries found to update.');
+    return;
+  }
+
+  const perWorker = Math.round((newTotal / recs.length) * 100) / 100;
+  for (let i = 0; i < recs.length; i++) {
+    const r = recs[i];
+    const wageToSave = (i === recs.length - 1)
+      ? Math.round((newTotal - perWorker * (recs.length - 1)) * 100) / 100
+      : perWorker;
+    await api('/api/attendance', {
+      method: 'POST',
+      body: JSON.stringify({
+        id: r.id,
+        date: r.date,
+        siteId: r.siteId,
+        workerId: r.workerId,
+        status: r.status,
+        wage: wageToSave
+      })
+    });
+  }
+  await refreshState();
+};
+
+// ---------- MATERIALS & OTHER EXPENSES TABLE ----------
+function renderMaterialsSummaryTable() {
+  const card = document.getElementById('materialsSummaryCard');
+  const tbody = document.getElementById('materialsSummaryBody');
+  const tfoot = document.getElementById('materialsSummaryFoot');
+  const countBadge = document.getElementById('materialsSummaryCount');
+
+  if (!canEdit()) {
+    if (card) card.style.display = 'none';
+    return;
+  }
+  if (card) card.style.display = 'block';
+  if (!tbody) return;
+
+  const items = (state.entries || []).filter(e =>
+    e.entryType !== 'collection' &&
+    (e.category === 'materials' || e.category === 'other') &&
+    (activeSiteId === 'all' || e.siteId === activeSiteId) &&
+    (!summaryMonth || String(e.date || '').startsWith(summaryMonth))
+  );
+
+  if (countBadge) countBadge.textContent = items.length;
+
+  let totalAmount = 0;
+  tbody.innerHTML = items.length ? items.map((e, idx) => {
+    totalAmount += Number(e.amount || 0);
+    return `
+      <tr>
+        <td><b>${idx + 1}</b></td>
+        <td>
+          <b>${escapeHTML(getEntryLabel(e))}</b>
+          <br><small style="color:#64748b;">${escapeHTML(e.date)} • ${escapeHTML(getSiteName(e.siteId))}</small>
+        </td>
+        <td>${escapeHTML(e.qty || '-')}</td>
+        <td>
+          <b>${formatINR(e.amount)}</b>
+          <button type="button" class="mini-btn" style="margin-left:6px; padding:2px 6px; font-size:11px;" onclick="editMaterialAmount('${escapeHTML(e.id)}', ${Number(e.amount || 0)})">✏️</button>
+        </td>
+        <td>
+          <button type="button" class="mini-btn" onclick="openEditEntry('${escapeHTML(e.id)}')">${t('edit')}</button>
+        </td>
+      </tr>
+    `;
+  }).join('') : `<tr><td colspan="5">ఈ నెలలో మెటీరియల్ / ఇతర ఖర్చుల ఎంట్రీలు లేవు.</td></tr>`;
+
+  if (tfoot) {
+    tfoot.innerHTML = `
+      <tr>
+        <td colspan="3" style="text-align:right;">మొత్తం (Total Materials &amp; Other):</td>
+        <td>${formatINR(totalAmount)}</td>
+        <td></td>
+      </tr>
+    `;
+  }
+}
+
+window.editMaterialAmount = async function(entryId, currentAmount) {
+  if (!canEdit()) return;
+  const newVal = prompt(
+    lang === 'te' ? `కొత్త మొత్తం (Amount ₹) నమోదు చేయండి:` : `Enter new Amount (₹):`,
+    currentAmount
+  );
+  if (newVal === null || newVal.trim() === '' || isNaN(Number(newVal))) return;
+  await api(`/api/entries/${entryId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ amount: Number(newVal) })
+  });
+  await refreshState();
+};
 
 function renderSites() {
   const el = document.getElementById('sitesList');
@@ -891,6 +1022,7 @@ function renderAll() {
   renderWorkers();
   renderAttendance();
   renderWorkerDaysSummary();
+  renderMaterialsSummaryTable();
   runAutoCalculator();
   renderSites();
   renderSummary();
@@ -937,6 +1069,7 @@ function switchTab(tabName) {
   if (tabName === 'workers') renderAttendance();
   if (tabName === 'sites') {
     renderWorkerDaysSummary();
+    renderMaterialsSummaryTable();
     runAutoCalculator();
   }
 }
@@ -1277,11 +1410,13 @@ document.getElementById('attendanceSite')?.addEventListener('change', e => {
   activeSiteId = e.target.value;
   renderAttendance();
   renderWorkerDaysSummary();
+  renderMaterialsSummaryTable();
 });
 
 document.getElementById('summaryMonthPicker')?.addEventListener('change', e => {
   summaryMonth = e.target.value;
   renderWorkerDaysSummary();
+  renderMaterialsSummaryTable();
 });
 
 ['calcMestriCount', 'calcMestriRate', 'calcKuliCount', 'calcKuliRate', 'calcDays'].forEach(id => {
