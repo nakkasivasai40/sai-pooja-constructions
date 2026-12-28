@@ -1,4 +1,4 @@
-// Sai Pooja Constructions v6 — Admin / Supervisor (Site-locked) / Client (Read-Only)
+// Sai Pooja Constructions v6 — Admin / Supervisor (Site-locked) / Client (Read-Only) + Camera Module
 const LANG_KEY = 'sai_pooja_lang';
 
 const I18N = {
@@ -315,6 +315,20 @@ function syncUserWorkerTypeLabels() {
   });
 }
 
+function clearEntryPhoto() {
+  const input = document.getElementById('entryPhotoInput');
+  const preview = document.getElementById('entryPhotoPreview');
+  const hidden = document.getElementById('entryPhotoData');
+  const clearBtn = document.getElementById('clearEntryPhotoBtn');
+  if (input) input.value = '';
+  if (preview) {
+    preview.src = '';
+    preview.style.display = 'none';
+  }
+  if (hidden) hidden.value = '';
+  if (clearBtn) clearBtn.style.display = 'none';
+}
+
 async function api(url, opts = {}) {
   const res = await fetch(url, {
     headers: { 'Content-Type': 'application/json' },
@@ -417,6 +431,7 @@ function entryCardHTML(e) {
         <div>
           <div class="entry-title">${typeTag} • ${escapeHTML(getEntryLabel(e))}</div>
           <div class="entry-meta">${escapeHTML(metaParts.join(' • '))}</div>
+          ${e.photo ? `<img src="${e.photo}" alt="Bill photo" style="max-width:100%; max-height:140px; border-radius:8px; margin-top:8px; border:1px solid #e2e8f0;" />` : ''}
         </div>
         <div class="entry-amount">${formatINR(e.amount)}</div>
       </div>
@@ -1151,6 +1166,20 @@ window.openEditEntry = function(id) {
   document.getElementById('entryStatus').value = e.status;
   document.querySelectorAll('.status-btn').forEach(b => b.classList.toggle('active', b.dataset.status === e.status));
   document.getElementById('entryNotes').value = e.notes || '';
+
+  // Restore saved photo preview if present
+  clearEntryPhoto();
+  if (e.photo) {
+    const preview = document.getElementById('entryPhotoPreview');
+    const hidden = document.getElementById('entryPhotoData');
+    const clearBtn = document.getElementById('clearEntryPhotoBtn');
+    if (preview) {
+      preview.src = e.photo;
+      preview.style.display = 'block';
+    }
+    if (hidden) hidden.value = e.photo;
+    if (clearBtn) clearBtn.style.display = 'inline-block';
+  }
   openModal('entryModal');
 };
 
@@ -1328,6 +1357,53 @@ function exportToCSV() {
   a.click();
 }
 
+// ---------- CAMERA & PHOTO COMPRESSION MODULE ----------
+function handleCameraFile(fileInputId, previewImgId, hiddenDataId, clearBtnId) {
+  const input = document.getElementById(fileInputId);
+  const preview = document.getElementById(previewImgId);
+  const hidden = hiddenDataId ? document.getElementById(hiddenDataId) : null;
+  const clearBtn = clearBtnId ? document.getElementById(clearBtnId) : null;
+
+  input?.addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement('canvas');
+        const maxW = 800;
+        const scale = img.width > maxW ? (maxW / img.width) : 1;
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressedBase64 = canvas.toDataURL('image/jpeg', 0.7);
+
+        if (preview) {
+          preview.src = compressedBase64;
+          preview.style.display = 'block';
+        }
+        if (hidden) hidden.value = compressedBase64;
+        if (clearBtn) clearBtn.style.display = 'inline-block';
+      };
+      img.src = evt.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  clearBtn?.addEventListener('click', () => {
+    if (input) input.value = '';
+    if (preview) {
+      preview.src = '';
+      preview.style.display = 'none';
+    }
+    if (hidden) hidden.value = '';
+    clearBtn.style.display = 'none';
+  });
+}
+
 // EVENT BINDINGS
 document.getElementById('loginForm')?.addEventListener('submit', async e => {
   e.preventDefault();
@@ -1469,6 +1545,7 @@ document.getElementById('fabAddEntry')?.addEventListener('click', () => {
   if (!canEdit()) return;
   populateEntryDropdowns();
   document.getElementById('entryForm').reset();
+  clearEntryPhoto();
   document.getElementById('entryId').value = '';
   document.getElementById('entryItemKey').value = '';
   document.getElementById('entryType').value = 'expense';
@@ -1514,10 +1591,12 @@ document.getElementById('entryForm')?.addEventListener('submit', async e => {
     amount: Number(document.getElementById('entryAmount').value),
     qty: document.getElementById('entryQty').value.trim(),
     status: document.getElementById('entryStatus').value,
-    notes: document.getElementById('entryNotes').value.trim()
+    notes: document.getElementById('entryNotes').value.trim(),
+    photo: document.getElementById('entryPhotoData')?.value || ''
   };
   if (id) await api(`/api/entries/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
   else await api('/api/entries', { method: 'POST', body: JSON.stringify(payload) });
+  clearEntryPhoto();
   closeModal('entryModal');
   await refreshState();
 });
@@ -1645,6 +1724,10 @@ document.getElementById('historyCategoryFilter')?.addEventListener('change', ren
 document.getElementById('historyStatusFilter')?.addEventListener('change', renderHistory);
 document.getElementById('exportCsvBtn')?.addEventListener('click', exportToCSV);
 document.getElementById('printBtn')?.addEventListener('click', () => window.print());
+
+// Initialize Camera Modules
+handleCameraFile('entryPhotoInput', 'entryPhotoPreview', 'entryPhotoData', 'clearEntryPhotoBtn');
+handleCameraFile('quickCameraInput', 'quickCameraPreview', null, null);
 
 setInterval(() => {
   if (currentUser) refreshState().catch(() => {});
