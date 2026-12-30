@@ -107,7 +107,7 @@
       width: 100%;
       border-collapse: collapse;
       font-size: 12.5px;
-      min-width: 520px;
+      min-width: 640px;
     }
 
     .weekly-table th,
@@ -123,7 +123,7 @@
       font-weight: 600;
     }
 
-    .weekly-table td:nth-child(2) {
+    .weekly-table td:nth-child(3) {
       text-align: left;
     }
 
@@ -341,11 +341,11 @@
           <button class="btn-sm primary admin-only" id="openAddSiteBtn" data-i18n="addSite">+ కొత్త సైట్</button>
         </div>
 
-        <!-- 1. MESTRI / KULI TABLE + AUTO CALCULATOR + INLINE EDIT + PAID/UNPAID + QUICK ADD -->
+        <!-- 1. MESTRI / KULI TABLE + AUTO CALCULATOR + DATE COLUMN + PAID/UNPAID + QUICK ADD -->
         <div class="panel-card staff-only" id="workerDaysSummaryCard" style="margin-bottom: 16px;">
           <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:0;">
             <h3 style="margin:0;">📊 మేస్త్రీ / కూలీ లెక్క &amp; ఆటో క్యాలిక్యులేటర్</h3>
-            <input type="month" id="summaryMonthPicker" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px;" />
+            <input type="month" id="summaryMonthPicker" value="2026-10" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px;" />
           </div>
 
           <div class="auto-calc-box">
@@ -383,7 +383,8 @@
             <table class="weekly-table">
               <thead>
                 <tr>
-                  <th style="width:45px;">S.No</th>
+                  <th style="width:40px;">S.No</th>
+                  <th style="width:125px;">Date (తేదీ)</th>
                   <th>Mestri (మేస్త్రీ)</th>
                   <th>Kuli (కూలీ)</th>
                   <th>Amount (₹)</th>
@@ -398,6 +399,7 @@
 
           <!-- QUICK ADD ROW: MESTRI / KULI -->
           <div class="quick-add-row">
+            <input type="date" id="quickLaborDate" value="2026-10-01" style="width:130px;" />
             <input type="text" id="quickLaborName" placeholder="పేరు / వివరాలు" style="flex:1; min-width:110px;" />
             <input type="number" id="quickLaborMestri" placeholder="Mestri" min="0" step="0.5" oninput="autoCalcQuickLabor()" style="width:65px; text-align:center;" />
             <input type="number" id="quickLaborKuli" placeholder="Kuli" min="0" step="0.5" oninput="autoCalcQuickLabor()" style="width:65px; text-align:center;" />
@@ -410,7 +412,7 @@
           </div>
         </div>
 
-        <!-- 2. MATERIALS & OTHER EXPENSES TABLE + INLINE EDIT + PAID/UNPAID + QUICK ADD -->
+        <!-- 2. MATERIALS & OTHER EXPENSES TABLE + DATE COLUMN + INLINE EDIT + PAID/UNPAID + QUICK ADD -->
         <div class="panel-card staff-only" id="materialsSummaryCard" style="margin-bottom: 16px;">
           <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:0;">
             <h3 style="margin:0;">🧱 Materials &amp; Other Expenses (సిమెంట్, ఇటుకలు, ఇసుక...)</h3>
@@ -420,7 +422,8 @@
             <table class="weekly-table">
               <thead>
                 <tr>
-                  <th style="width:45px;">S.No</th>
+                  <th style="width:40px;">S.No</th>
+                  <th style="width:125px;">Date (తేదీ)</th>
                   <th>Item (మెటీరియల్ / వివరాలు)</th>
                   <th>Qty (బస్తాలు / లోడ్లు)</th>
                   <th>Amount (₹)</th>
@@ -435,6 +438,7 @@
 
           <!-- QUICK ADD ROW: MATERIALS -->
           <div class="quick-add-row">
+            <input type="date" id="quickMatDate" value="2026-10-01" style="width:130px;" />
             <input type="text" id="quickMatItem" list="matSuggestions" placeholder="ఐటమ్ (Cement, Bricks...)" style="flex:1; min-width:120px;" />
             <datalist id="matSuggestions">
               <option value="Cement Bags"></option>
@@ -442,6 +446,10 @@
               <option value="Sand"></option>
               <option value="Aggregates"></option>
               <option value="Steel (TMT Bars)"></option>
+              <option value="Rod Bending"></option>
+              <option value="Centering"></option>
+              <option value="Paint Oil"></option>
+              <option value="Darwaza Wood"></option>
               <option value="Transport & Unloading"></option>
             </datalist>
             <input type="text" id="quickMatQty" placeholder="Qty (50 bags)" style="width:86px; text-align:center;" />
@@ -666,24 +674,19 @@
           <button type="button" class="cat-tab" data-cat="other" data-i18n="catOther">ఇతర ఖర్చులు</button>
         </div>
 
-        <!-- WEEKLY LABOR SUMMARY (Total Auto + Paid & Due Editable) -->
+        <!-- WEEKLY LABOR SUMMARY (Current Amount Only + Editable Paid & Due) -->
         <div id="modalWeeklyLaborBox" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px; margin-bottom:10px; font-size:12.5px;">
-          <div style="font-weight:700; color:#0f4c5c; margin-bottom:6px;">📅 ఈ వారం కూలీ లెక్క (7 Days Labor Summary)</div>
+          <div style="font-weight:700; color:#0f4c5c; margin-bottom:6px;">📅 ఈ వారం కూలీ లెక్క (Current Amount Summary)</div>
           <div style="display:flex; justify-content:space-between; gap:6px; text-align:center;">
-            <!-- TOTAL: Automatic (Read-only) -->
             <div style="flex:1; background:#fff; padding:6px; border-radius:6px; border:1px solid #e2e8f0;">
               <div style="color:#64748b; font-size:11px;">మొత్తం (Total)</div>
               <strong id="modalLaborWeekTotal" style="color:#0f172a; font-size:14px;">₹0</strong>
             </div>
-
-            <!-- PAID: Editable -->
             <div style="flex:1; background:#f0fdf4; padding:6px; border-radius:6px; border:1px solid #bbf7d0;">
               <label for="modalLaborWeekPaidInput" style="color:#16a34a; font-size:11px; display:block; margin-bottom:2px;">తీసుకున్నది (Paid ₹)</label>
               <input type="number" id="modalLaborWeekPaidInput" min="0" step="any"
                 style="width:100%; padding:3px 4px; border:1px solid #86efac; border-radius:4px; text-align:center; font-weight:700; color:#15803d; background:#fff; box-sizing:border-box;" />
             </div>
-
-            <!-- DUE: Editable -->
             <div style="flex:1; background:#fef2f2; padding:6px; border-radius:6px; border:1px solid #fecaca;">
               <label for="modalLaborWeekDueInput" style="color:#dc2626; font-size:11px; display:block; margin-bottom:2px;">ఇవ్వాల్సింది (Due ₹)</label>
               <input type="number" id="modalLaborWeekDueInput" min="0" step="any"
@@ -699,7 +702,6 @@
           <input type="text" id="entryItemLabel" required />
         </div>
 
-        <!-- EDITABLE WORKER INPUT -->
         <div class="form-group">
           <label data-i18n="lblWorker">వర్కర్ (మేస్త్రీ / కూలీ)</label>
           <input
@@ -734,7 +736,7 @@
           <input type="text" id="entryNotes" />
         </div>
 
-        <!-- CAMERA PHOTO MODULE FOR BILL / MATERIAL -->
+        <!-- CAMERA PHOTO MODULE -->
         <div class="form-group">
           <label>📷 బిల్లు / మెటీరియల్ ఫోటో (Optional)</label>
           <div style="display:flex; gap:8px; align-items:center;">
