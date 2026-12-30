@@ -1,5 +1,5 @@
-// Sai Pooja Constructions v6 — Complete app.js
-// Features: Current-Amount-Only Weekly Labor Summary (No default 4400) + Editable Paid/Due (Auto-Balance) + Modal Auto-Calc Labor Amount + Workers Attendance -> Auto Calculator Live Link + Weekly Total Click View + Paid/Unpaid in Tables + Activity Log Edit + Worker Total Days + Inline Auto-Calc + Camera
+// Sai Pooja Constructions v6 — Complete Merged app.js
+// Admin / Supervisor (Site-locked) / Client (Read-Only) + October 2026 Dates + Category-Wise Excel + Auto-Calc + Camera
 const LANG_KEY = 'sai_pooja_lang';
 
 const I18N = {
@@ -218,12 +218,12 @@ let currentUser = null;
 let activeSiteId = 'all';
 let selectedDate = todayISO();
 let attendanceDate = todayISO();
-let summaryMonth = todayISO().slice(0, 7);
+let summaryMonth = '2026-10';
 let adminAttDateFilter = '';
 let adminAttMonthFilter = '';
 let adminAttSiteFilter = 'all';
 let activeCat = 'labor';
-let homeViewMode = 'day'; // 'day' or 'week'
+let homeViewMode = 'day';
 let workerFilter = 'all';
 let currentLedgerWorkerId = null;
 let selectedUserWorkerType = 'none';
@@ -493,7 +493,6 @@ function renderHome() {
       : t('dayEntries');
   }
   setTxt('dayEntryCount', listToShow.length);
-
   const listEl = document.getElementById('dayEntriesList');
   if (listEl) {
     listEl.innerHTML = listToShow.length
@@ -504,15 +503,12 @@ function renderHome() {
 
 // ---------- WORKERS TAB (Auto Total Days Worked: P=1, H=0.5, A/Off=0) ----------
 function renderWorkers() {
-  const ws = document.getElementById('workerSearch');
-  const q = ws ? ws.value.trim().toLowerCase() : '';
+  const q = (document.getElementById('workerSearch')?.value || '').trim().toLowerCase();
   const editable = canEdit();
   const rows = state.workers.map(w => {
     const entries = filterBySite(state.entries).filter(e => e.workerId === w.id && e.entryType !== 'collection');
-
     const workerAtt = (state.attendance || []).filter(a =>
-      a.workerId === w.id &&
-      (activeSiteId === 'all' || a.siteId === activeSiteId)
+      a.workerId === w.id && (activeSiteId === 'all' || a.siteId === activeSiteId)
     );
     const totalDays = workerAtt.reduce((sum, a) => {
       if (a.status === 'present') return sum + 1;
@@ -561,13 +557,12 @@ function renderWorkers() {
   `).join('') : `<div class="empty-state">${t('noWorkers')}</div>`;
 }
 
-// ---------- DAILY ATTENDANCE (Admin & Supervisor ONLY; Hidden for Client) ----------
+// ---------- DAILY ATTENDANCE ----------
 function renderAttendance() {
   const sec = document.getElementById('attendanceSection');
   const listEl = document.getElementById('attendanceList');
   const dateEl = document.getElementById('attendanceDate');
   const siteEl = document.getElementById('attendanceSite');
-
   if (!canEdit()) {
     if (sec) sec.style.display = 'none';
     if (listEl) listEl.innerHTML = '';
@@ -590,9 +585,7 @@ function renderAttendance() {
   const totalWage = siteDayAtt.reduce((sum, a) => sum + Number(a.wage || 0), 0);
 
   const badge = document.getElementById('attendanceSummaryBadge');
-  if (badge) {
-    badge.textContent = `${pCount}P / ${hCount}H / ${aCount}A${oCount ? ` / ${oCount}O` : ''} • ₹${totalWage}`;
-  }
+  if (badge) badge.textContent = `${pCount}P / ${hCount}H / ${aCount}A${oCount ? ` / ${oCount}O` : ''} • ₹${totalWage}`;
 
   listEl.innerHTML = state.workers.length ? state.workers.map(w => {
     const rec = dayAtt.find(a => a.workerId === w.id);
@@ -631,7 +624,6 @@ function syncAutoCalculatorFromWorkers() {
   const mCountEl = document.getElementById('calcMestriCount');
   const kCountEl = document.getElementById('calcKuliCount');
   const daysEl = document.getElementById('calcDays');
-
   if (!mCountEl || !kCountEl || !daysEl) return;
 
   const attList = (state.attendance || []).filter(a =>
@@ -641,13 +633,11 @@ function syncAutoCalculatorFromWorkers() {
 
   let mestriDays = 0;
   let kuliDays = 0;
-
   attList.forEach(a => {
     const w = getWorker(a.workerId);
     const roleStr = w ? `${w.role || ''} ${w.role_te || ''}`.toLowerCase() : '';
     const isMestri = roleStr.includes('mason') || roleStr.includes('mestri') || roleStr.includes('మేస్త్రీ');
     const dayVal = a.status === 'present' ? 1 : (a.status === 'half' ? 0.5 : 0);
-
     if (isMestri) mestriDays += dayVal;
     else kuliDays += dayVal;
   });
@@ -661,16 +651,12 @@ function syncAutoCalculatorFromWorkers() {
   const mTotal = mestriDays * mRate;
   const kTotal = kuliDays * kRate;
 
-  const setTxt = (id, val) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = formatINR(val);
-  };
+  const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = formatINR(val); };
   setTxt('calcMestriTotal', mTotal);
   setTxt('calcKuliTotal', kTotal);
   setTxt('calcGrandTotal', mTotal + kTotal);
 }
 
-// ---------- QUICK AUTO CALCULATOR (Manual Input Override) ----------
 function runAutoCalculator() {
   const mCount = Number(document.getElementById('calcMestriCount')?.value || 0);
   const mRate = Number(document.getElementById('calcMestriRate')?.value || 0);
@@ -680,35 +666,28 @@ function runAutoCalculator() {
 
   const mTotal = mCount * mRate * days;
   const kTotal = kCount * kRate * days;
-  const grandTotal = mTotal + kTotal;
-
-  const setTxt = (id, val) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = formatINR(val);
-  };
+  const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = formatINR(val); };
   setTxt('calcMestriTotal', mTotal);
   setTxt('calcKuliTotal', kTotal);
-  setTxt('calcGrandTotal', grandTotal);
+  setTxt('calcGrandTotal', mTotal + kTotal);
 }
 
-// ---------- 1. INLINE EDITABLE & AUTO-CALC TABLE: S.No | Mestri | Kuli | Amount | Status | Save ----------
+// ---------- 1. MESTRI / KULI TABLE WITH EDITABLE DATE COLUMN (OCTOBER 2026 DEFAULT) ----------
 function renderWorkerDaysSummary() {
   const card = document.getElementById('workerDaysSummaryCard');
   const tbody = document.getElementById('workerDaysSummaryBody');
   const tfoot = document.getElementById('workerDaysSummaryFoot');
   const monthInput = document.getElementById('summaryMonthPicker');
-
   if (!canEdit()) {
     if (card) card.style.display = 'none';
     return;
   }
   if (card) card.style.display = 'block';
   if (!tbody) return;
+  if (monthInput) monthInput.value = summaryMonth;
 
-  if (monthInput && !monthInput.value) monthInput.value = summaryMonth;
   const attList = state.attendance || [];
   const entriesList = state.entries || [];
-
   const filteredAtt = attList.filter(a =>
     (activeSiteId === 'all' || a.siteId === activeSiteId) &&
     (!summaryMonth || String(a.date || '').startsWith(summaryMonth))
@@ -734,10 +713,8 @@ function renderWorkerDaysSummary() {
     const roleStr = w ? `${w.role || ''} ${w.role_te || ''}`.toLowerCase() : '';
     const isMestri = roleStr.includes('mason') || roleStr.includes('mestri') || roleStr.includes('మేస్త్రీ');
     const dayVal = a.status === 'present' ? 1 : (a.status === 'half' ? 0.5 : 0);
-
     if (isMestri) groups[key].mestri += dayVal;
     else groups[key].kuli += dayVal;
-
     groups[key].amount += Number(a.wage || 0);
   });
 
@@ -754,7 +731,6 @@ function renderWorkerDaysSummary() {
     const qtyStr = String(e.qty || '');
     let mCount = 0;
     let kCount = 0;
-
     if (qtyStr.includes('M') || qtyStr.includes('K')) {
       const mMatch = qtyStr.match(/([\d.]+)\s*M/i);
       const kMatch = qtyStr.match(/([\d.]+)\s*K/i);
@@ -762,17 +738,14 @@ function renderWorkerDaysSummary() {
       kCount = kMatch ? parseFloat(kMatch[1]) : 0;
     } else {
       const qtyNum = parseFloat(qtyStr || '1') || 1;
-      const itemStr = `${e.itemKey || ''} ${e.itemLabel || ''} ${workerLabel}`.toLowerCase();
-      const isMestri = itemStr.includes('mason') || itemStr.includes('mestri') || itemStr.includes('మేస్త్రీ');
+      const isMestri = `${e.itemKey || ''} ${e.itemLabel || ''} ${workerLabel}`.toLowerCase().match(/mason|mestri|మేస్త్రీ/);
       mCount = isMestri ? qtyNum : 0;
       kCount = isMestri ? 0 : qtyNum;
     }
-
-    const key = `exp-${e.id}`;
-    groups[key] = {
+    groups[`exp-${e.id}`] = {
       type: 'entry',
       entryId: e.id,
-      label: `${workerLabel} (${e.date})`,
+      label: workerLabel,
       siteId: e.siteId,
       date: e.date,
       mestri: mCount,
@@ -789,12 +762,15 @@ function renderWorkerDaysSummary() {
     totalMestri += Number(r.mestri || 0);
     totalKuli += Number(r.kuli || 0);
     totalAmount += Number(r.amount || 0);
-
     const rowKey = r.type === 'entry' ? `entry-${r.entryId}` : `att-${idx}`;
 
     return `
       <tr>
         <td><b>${idx + 1}</b></td>
+        <td>
+          <input type="date" id="inDate-${rowKey}" value="${escapeHTML(r.date || '2026-10-01')}"
+            style="width:120px; padding:4px; border:1px solid #cbd5e1; border-radius:6px; font-size:11.5px;" />
+        </td>
         <td>
           <input type="number" id="inMestri-${rowKey}" value="${r.mestri}" min="0" step="0.5"
             oninput="autoCalcInlineRow('${rowKey}')"
@@ -824,7 +800,7 @@ function renderWorkerDaysSummary() {
         </td>
       </tr>
     `;
-  }).join('') : `<tr><td colspan="6">ఈ నెలలో డేటా లేదు. కింద + Add తో యాడ్ చేయండి.</td></tr>`;
+  }).join('') : `<tr><td colspan="7">ఈ నెలలో డేటా లేదు. కింద + Add తో యాడ్ చేయండి.</td></tr>`;
 
   const moneyReceived = entriesList
     .filter(e =>
@@ -837,14 +813,14 @@ function renderWorkerDaysSummary() {
   if (tfoot) {
     tfoot.innerHTML = `
       <tr>
-        <td>Total</td>
+        <td colspan="2">Total</td>
         <td>${totalMestri}</td>
         <td>${totalKuli}</td>
         <td>${formatINR(totalAmount)}</td>
         <td colspan="2"></td>
       </tr>
       <tr>
-        <td colspan="4" style="text-align:right; color:#16a34a; font-weight:700;">
+        <td colspan="5" style="text-align:right; color:#16a34a; font-weight:700;">
           ${activeSiteId === 'all' ? 'All Sites Money Received:' : 'Site Money Received:'}
         </td>
         <td colspan="2" style="color:#16a34a; font-size:14px; font-weight:800;">${formatINR(moneyReceived)}</td>
@@ -858,27 +834,23 @@ window.autoCalcInlineRow = function(rowKey) {
   const kCount = Number(document.getElementById(`inKuli-${rowKey}`)?.value || 0);
   const mRate = Number(document.getElementById('calcMestriRate')?.value || 1000);
   const kRate = Number(document.getElementById('calcKuliRate')?.value || 600);
-
   const amtInput = document.getElementById(`inAmt-${rowKey}`);
-  if (amtInput) {
-    amtInput.value = (mCount * mRate) + (kCount * kRate);
-  }
+  if (amtInput) amtInput.value = (mCount * mRate) + (kCount * kRate);
 };
 
 window.saveInlineSummaryRow = async function(rowKey, type, entryId, siteId, dateStr) {
   if (!canEdit()) return;
+  const newDate = document.getElementById(`inDate-${rowKey}`)?.value || dateStr;
   const newMestri = Number(document.getElementById(`inMestri-${rowKey}`)?.value || 0);
   const newKuli = Number(document.getElementById(`inKuli-${rowKey}`)?.value || 0);
   const newAmount = Number(document.getElementById(`inAmt-${rowKey}`)?.value || 0);
   const newStatus = document.getElementById(`inStatus-${rowKey}`)?.value || 'paid';
 
   if (type === 'entry' && entryId) {
-    const qtyLabel = newMestri > 0 && newKuli > 0
-      ? `${newMestri}M + ${newKuli}K`
-      : (newMestri > 0 ? `${newMestri}` : `${newKuli}`);
+    const qtyLabel = newMestri > 0 && newKuli > 0 ? `${newMestri}M + ${newKuli}K` : (newMestri > 0 ? `${newMestri}` : `${newKuli}`);
     await api(`/api/entries/${entryId}`, {
       method: 'PUT',
-      body: JSON.stringify({ amount: newAmount, qty: qtyLabel, status: newStatus })
+      body: JSON.stringify({ date: newDate, amount: newAmount, qty: qtyLabel, status: newStatus })
     });
   } else {
     const recs = (state.attendance || []).filter(a => a.siteId === siteId && a.date === dateStr && (a.status === 'present' || a.status === 'half'));
@@ -889,18 +861,15 @@ window.saveInlineSummaryRow = async function(rowKey, type, entryId, siteId, date
     const perWorker = Math.round((newAmount / recs.length) * 100) / 100;
     for (let i = 0; i < recs.length; i++) {
       const r = recs[i];
-      const wageToSave = (i === recs.length - 1)
-        ? Math.round((newAmount - perWorker * (recs.length - 1)) * 100) / 100
-        : perWorker;
       await api('/api/attendance', {
         method: 'POST',
         body: JSON.stringify({
           id: r.id,
-          date: r.date,
+          date: newDate,
           siteId: r.siteId,
           workerId: r.workerId,
           status: r.status,
-          wage: wageToSave
+          wage: i === recs.length - 1 ? Math.round((newAmount - perWorker * (recs.length - 1)) * 100) / 100 : perWorker
         })
       });
     }
@@ -908,50 +877,45 @@ window.saveInlineSummaryRow = async function(rowKey, type, entryId, siteId, date
   await refreshState();
 };
 
-// Quick Add Row under Mestri/Kuli table
 window.autoCalcQuickLabor = function() {
   const mCount = Number(document.getElementById('quickLaborMestri')?.value || 0);
   const kCount = Number(document.getElementById('quickLaborKuli')?.value || 0);
-  const mRate = Number(document.getElementById('calcMestriRate')?.value || 1000);
-  const kRate = Number(document.getElementById('calcKuliRate')?.value || 600);
   const amtEl = document.getElementById('quickLaborAmt');
-  if (amtEl) amtEl.value = (mCount * mRate) + (kCount * kRate);
+  if (amtEl) {
+    amtEl.value = (mCount * Number(document.getElementById('calcMestriRate')?.value || 1000)) +
+                  (kCount * Number(document.getElementById('calcKuliRate')?.value || 600));
+  }
 };
 
 window.addQuickLaborRow = async function() {
   if (!canEdit()) return;
+  const entryDate = document.getElementById('quickLaborDate')?.value || `${summaryMonth}-01`;
   const label = document.getElementById('quickLaborName')?.value.trim() || (lang === 'te' ? 'మేస్త్రీ & కూలీ' : 'Mestri & Kuli');
   const mCount = Number(document.getElementById('quickLaborMestri')?.value || 0);
   const kCount = Number(document.getElementById('quickLaborKuli')?.value || 0);
   const amount = Number(document.getElementById('quickLaborAmt')?.value || 0);
   const status = document.getElementById('quickLaborStatus')?.value || 'paid';
-
   if (!amount && !mCount && !kCount) {
     alert(lang === 'te' ? 'దయచేసి Mestri / Kuli లేదా Amount నమోదు చేయండి.' : 'Please enter Mestri / Kuli or Amount.');
     return;
   }
 
-  const siteId = activeSiteId !== 'all' ? activeSiteId : (state.sites[0] ? state.sites[0].id : 'site-1');
-  const qtyStr = mCount > 0 && kCount > 0 ? `${mCount}M + ${kCount}K` : (mCount > 0 ? `${mCount}` : `${kCount}`);
-  const itemKey = mCount > 0 ? 'mason' : 'helpers';
-
   await api('/api/entries', {
     method: 'POST',
     body: JSON.stringify({
-      date: selectedDate || todayISO(),
-      siteId,
+      date: entryDate,
+      siteId: activeSiteId !== 'all' ? activeSiteId : (state.sites[0] ? state.sites[0].id : 'site-1'),
       category: 'labor',
       entryType: 'expense',
-      itemKey,
+      itemKey: mCount > 0 ? 'mason' : 'helpers',
       itemLabel: label,
       workerId: label,
       amount,
-      qty: qtyStr,
+      qty: mCount > 0 && kCount > 0 ? `${mCount}M + ${kCount}K` : (mCount > 0 ? `${mCount}` : `${kCount}`),
       status,
       notes: 'Added from Sites table'
     })
   });
-
   ['quickLaborName', 'quickLaborMestri', 'quickLaborKuli', 'quickLaborAmt'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
@@ -959,13 +923,12 @@ window.addQuickLaborRow = async function() {
   await refreshState();
 };
 
-// ---------- 2. INLINE EDITABLE MATERIALS & OTHER EXPENSES TABLE ----------
+// ---------- 2. MATERIALS TABLE WITH EDITABLE DATE COLUMN ----------
 function renderMaterialsSummaryTable() {
   const card = document.getElementById('materialsSummaryCard');
   const tbody = document.getElementById('materialsSummaryBody');
   const tfoot = document.getElementById('materialsSummaryFoot');
   const countBadge = document.getElementById('materialsSummaryCount');
-
   if (!canEdit()) {
     if (card) card.style.display = 'none';
     return;
@@ -981,8 +944,8 @@ function renderMaterialsSummaryTable() {
   );
 
   if (countBadge) countBadge.textContent = items.length;
-
   let totalAmount = 0;
+
   tbody.innerHTML = items.length ? items.map((e, idx) => {
     totalAmount += Number(e.amount || 0);
     const idSafe = escapeHTML(e.id);
@@ -990,9 +953,13 @@ function renderMaterialsSummaryTable() {
       <tr>
         <td><b>${idx + 1}</b></td>
         <td>
+          <input type="date" id="matDate-${idSafe}" value="${escapeHTML(e.date || '2026-10-01')}"
+            style="width:120px; padding:4px; border:1px solid #cbd5e1; border-radius:6px; font-size:11.5px;" />
+        </td>
+        <td>
           <input type="text" id="matItem-${idSafe}" value="${escapeHTML(e.itemLabel || getEntryLabel(e))}"
             style="width:100%; min-width:120px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-weight:600;" />
-          <br><small style="color:#64748b;">${escapeHTML(e.date)} • ${escapeHTML(getSiteName(e.siteId))}</small>
+          <br><small style="color:#64748b;">${escapeHTML(getSiteName(e.siteId))}</small>
         </td>
         <td>
           <input type="text" id="matQty-${idSafe}" value="${escapeHTML(e.qty || '')}" placeholder="Qty"
@@ -1016,12 +983,12 @@ function renderMaterialsSummaryTable() {
         </td>
       </tr>
     `;
-  }).join('') : `<tr><td colspan="6">ఈ నెలలో మెటీరియల్ / ఇతర ఖర్చుల ఎంట్రీలు లేవు. కింద + Add తో యాడ్ చేయండి.</td></tr>`;
+  }).join('') : `<tr><td colspan="7">ఈ నెలలో మెటీరియల్ / ఇతర ఖర్చుల ఎంట్రీలు లేవు. కింద + Add తో యాడ్ చేయండి.</td></tr>`;
 
   if (tfoot) {
     tfoot.innerHTML = `
       <tr>
-        <td colspan="3" style="text-align:right;">మొత్తం (Total Materials &amp; Other):</td>
+        <td colspan="4" style="text-align:right;">మొత్తం (Total Materials &amp; Other):</td>
         <td>${formatINR(totalAmount)}</td>
         <td colspan="2"></td>
       </tr>
@@ -1031,11 +998,11 @@ function renderMaterialsSummaryTable() {
 
 window.saveInlineMaterialRow = async function(entryId) {
   if (!canEdit()) return;
+  const newDate = document.getElementById(`matDate-${entryId}`)?.value;
   const newLabel = document.getElementById(`matItem-${entryId}`)?.value.trim();
   const newQty = document.getElementById(`matQty-${entryId}`)?.value.trim() || '';
   const newAmount = Number(document.getElementById(`matAmt-${entryId}`)?.value || 0);
   const newStatus = document.getElementById(`matStatus-${entryId}`)?.value || 'paid';
-
   if (!newLabel) {
     alert(lang === 'te' ? 'ఐటమ్ పేరు ఖాళీగా ఉండకూడదు.' : 'Item name cannot be empty.');
     return;
@@ -1044,6 +1011,7 @@ window.saveInlineMaterialRow = async function(entryId) {
   await api(`/api/entries/${entryId}`, {
     method: 'PUT',
     body: JSON.stringify({
+      ...(newDate ? { date: newDate } : {}),
       itemLabel: newLabel,
       qty: newQty,
       amount: newAmount,
@@ -1053,26 +1021,23 @@ window.saveInlineMaterialRow = async function(entryId) {
   await refreshState();
 };
 
-// Quick Add Row under Materials table
 window.addQuickMaterialRow = async function() {
   if (!canEdit()) return;
+  const entryDate = document.getElementById('quickMatDate')?.value || `${summaryMonth}-01`;
   const itemLabel = document.getElementById('quickMatItem')?.value.trim();
   const qty = document.getElementById('quickMatQty')?.value.trim() || '';
   const amount = Number(document.getElementById('quickMatAmt')?.value || 0);
   const status = document.getElementById('quickMatStatus')?.value || 'paid';
-
   if (!itemLabel || !amount) {
     alert(lang === 'te' ? 'దయచేసి ఐటమ్ పేరు మరియు Amount నమోదు చేయండి.' : 'Please enter Item name and Amount.');
     return;
   }
 
-  const siteId = activeSiteId !== 'all' ? activeSiteId : (state.sites[0] ? state.sites[0].id : 'site-1');
-
   await api('/api/entries', {
     method: 'POST',
     body: JSON.stringify({
-      date: selectedDate || todayISO(),
-      siteId,
+      date: entryDate,
+      siteId: activeSiteId !== 'all' ? activeSiteId : (state.sites[0] ? state.sites[0].id : 'site-1'),
       category: 'materials',
       entryType: 'expense',
       itemKey: 'custom',
@@ -1084,7 +1049,6 @@ window.addQuickMaterialRow = async function() {
       notes: 'Added from Materials table'
     })
   });
-
   ['quickMatItem', 'quickMatQty', 'quickMatAmt'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
@@ -1195,12 +1159,9 @@ function renderSummary() {
 }
 
 function renderHistory() {
-  const hs = document.getElementById('historySearch');
-  const q = hs ? hs.value.trim().toLowerCase() : '';
-  const cf = document.getElementById('historyCategoryFilter');
-  const cat = cf ? cf.value : 'all';
-  const sf = document.getElementById('historyStatusFilter');
-  const st = sf ? sf.value : 'all';
+  const q = (document.getElementById('historySearch')?.value || '').trim().toLowerCase();
+  const cat = document.getElementById('historyCategoryFilter')?.value || 'all';
+  const st = document.getElementById('historyStatusFilter')?.value || 'all';
   const items = filterBySite(state.entries)
     .filter(e => (cat === 'all' || e.category === cat) && (st === 'all' || e.status === st))
     .filter(e => {
@@ -1210,13 +1171,10 @@ function renderHistory() {
     });
   const hl = document.getElementById('historyList');
   if (hl) {
-    hl.innerHTML = items.length
-      ? items.map(entryCardHTML).join('')
-      : `<div class="empty-state">${t('noEntries')}</div>`;
+    hl.innerHTML = items.length ? items.map(entryCardHTML).join('') : `<div class="empty-state">${t('noEntries')}</div>`;
   }
 }
 
-// ---------- ADMIN TAB (Activity Log with Edit Button) ----------
 function renderUsersAndActivity() {
   if (!isAdmin()) return;
 
@@ -1324,11 +1282,10 @@ function renderAll() {
   renderUsersAndActivity();
 }
 
-// ---------- WEEKLY LABOR SUMMARY (ONLY CURRENT WORKER AMOUNT — NO DEFAULT 4400) ----------
+// ---------- WEEKLY LABOR SUMMARY (CURRENT WORKER AMOUNT ONLY — NO DEFAULT 4400) ----------
 function updateModalWeeklyLaborSummary() {
   const box = document.getElementById('modalWeeklyLaborBox');
   if (!box) return;
-
   if (activeCat !== 'labor') {
     box.style.display = 'none';
     return;
@@ -1338,56 +1295,40 @@ function updateModalWeeklyLaborSummary() {
   const currentAmt = Number(document.getElementById('entryAmount')?.value || 0);
   const currentStatus = document.getElementById('entryStatus')?.value || 'paid';
 
-  // పాత 7 రోజుల ఎంట్రీలను (₹4,400) కలపకుండా, కేవలం ఇప్పుడు ఎంటర్ చేసిన Amount మాత్రమే తీసుకుంటుంది
   currentModalWeekTotal = currentAmt;
-  const paid = currentStatus === 'paid' ? currentAmt : 0;
-  const due = currentStatus === 'pending' ? currentAmt : 0;
-
   const totalEl = document.getElementById('modalLaborWeekTotal');
   if (totalEl) totalEl.textContent = formatINR(currentModalWeekTotal);
-
   const paidInput = document.getElementById('modalLaborWeekPaidInput');
-  if (paidInput) paidInput.value = paid;
-
+  if (paidInput) paidInput.value = currentStatus === 'paid' ? currentAmt : 0;
   const dueInput = document.getElementById('modalLaborWeekDueInput');
-  if (dueInput) dueInput.value = due;
+  if (dueInput) dueInput.value = currentStatus === 'pending' ? currentAmt : 0;
 }
 
-// ---------- AUTO-CALCULATE AMOUNT FROM QUICK CALCULATOR RATES + QTY/DAYS ----------
 function autoCalcModalLaborAmount() {
   if (activeCat !== 'labor') return;
-
-  const qtyRaw = String(document.getElementById('entryQty')?.value || '').trim();
-  const days = parseFloat(qtyRaw);
+  const days = parseFloat(String(document.getElementById('entryQty')?.value || '').trim());
   if (!days || days <= 0) {
     updateModalWeeklyLaborSummary();
     return;
   }
-
   const itemKey = String(document.getElementById('entryItemKey')?.value || '').toLowerCase();
   const itemLabel = String(document.getElementById('entryItemLabel')?.value || '').toLowerCase();
-
   const mRate = Number(document.getElementById('calcMestriRate')?.value || 1000);
   const kRate = Number(document.getElementById('calcKuliRate')?.value || 600);
   const mCount = Number(document.getElementById('calcMestriCount')?.value || 0);
   const kCount = Number(document.getElementById('calcKuliCount')?.value || 0);
 
-  const isMason = itemKey === 'mason' || itemLabel.includes('mason') || itemLabel.includes('mestri') || itemLabel.includes('మేస్త్రీ');
-  const isHelper = itemKey === 'helpers' || itemLabel.includes('helper') || itemLabel.includes('kuli') || itemLabel.includes('కూలీ');
-
   let calculated = 0;
-  if (isMason) {
+  if (itemKey === 'mason' || itemLabel.includes('mason') || itemLabel.includes('mestri') || itemLabel.includes('మేస్త్రీ')) {
     calculated = (mCount > 0 ? mCount : 1) * mRate * days;
-  } else if (isHelper) {
+  } else if (itemKey === 'helpers' || itemLabel.includes('helper') || itemLabel.includes('kuli') || itemLabel.includes('కూలీ')) {
     calculated = (kCount > 0 ? kCount : 1) * kRate * days;
   } else if (mCount > 0 || kCount > 0) {
     calculated = ((mCount * mRate) + (kCount * kRate)) * days;
   }
 
   const amtEl = document.getElementById('entryAmount');
-  if (amtEl && calculated > 0) {
-    amtEl.value = calculated;
-  }
+  if (amtEl && calculated > 0) amtEl.value = calculated;
   updateModalWeeklyLaborSummary();
 }
 
@@ -1411,6 +1352,13 @@ function renderItemChips() {
 function populateEntryDropdowns() {
   const es = document.getElementById('entrySite');
   if (es) es.innerHTML = state.sites.map(s => `<option value="${s.id}">${escapeHTML(s.name)}</option>`).join('');
+
+  const ew = document.getElementById('entryWorker');
+  if (ew && ew.tagName === 'SELECT') {
+    ew.innerHTML =
+      `<option value="">${t('noneWorker')}</option>` +
+      state.workers.map(w => `<option value="${w.id}">${escapeHTML(getWorkerName(w))} (${escapeHTML(getWorkerRole(w))})</option>`).join('');
+  }
 
   const dl = document.getElementById('workerSuggestions');
   if (dl) {
@@ -1515,16 +1463,12 @@ window.openEditEntry = function(id) {
   document.getElementById('entryStatus').value = e.status;
   document.querySelectorAll('.status-btn').forEach(b => b.classList.toggle('active', b.dataset.status === e.status));
   document.getElementById('entryNotes').value = e.notes || '';
-
   clearEntryPhoto();
   if (e.photo) {
     const preview = document.getElementById('entryPhotoPreview');
     const hidden = document.getElementById('entryPhotoData');
     const clearBtn = document.getElementById('clearEntryPhotoBtn');
-    if (preview) {
-      preview.src = e.photo;
-      preview.style.display = 'block';
-    }
+    if (preview) { preview.src = e.photo; preview.style.display = 'block'; }
     if (hidden) hidden.value = e.photo;
     if (clearBtn) clearBtn.style.display = 'inline-block';
   }
@@ -1569,37 +1513,92 @@ window.openWorkerLedger = function(workerId) {
   openModal('workerLedgerModal');
 };
 
-// EXCEL & CSV
+// ---------- EXCEL EXPORT: ONE SHEET WITH SEPARATE CATEGORY COLUMNS (DIARY FORMAT) ----------
 function exportToExcel() {
   if (typeof XLSX === 'undefined') {
     alert('Excel library not loaded.');
     return;
   }
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.entries.map(e => ({
-    ID: e.id,
-    Date: e.date,
-    SiteID: e.siteId,
-    Site: getSiteName(e.siteId),
-    Type: e.entryType || 'expense',
-    Category: e.category,
-    Item: e.itemLabel,
-    Worker: (getWorker(e.workerId) || {}).name || e.workerId || '',
-    Quantity: e.qty || '',
-    Amount_INR: Number(e.amount),
-    Status: e.status,
-    Notes: e.notes || ''
-  }))), 'Entries');
 
-  if (canViewProfitLoss()) {
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.sites.map(s => {
-      const rows = state.entries.filter(e => e.siteId === s.id);
-      const collected = rows.filter(e => e.entryType === 'collection').reduce((a, b) => a + Number(b.amount), 0);
-      const billing = collected > 0 ? collected : Number(s.client_billing || s.budget || 0);
-      const spent = rows.filter(e => e.entryType !== 'collection').reduce((a, b) => a + Number(b.amount), 0);
-      return { Site: s.name, Billing_INR: billing, Expense_INR: spent, Profit_Loss_INR: billing - spent };
-    })), 'Profit_Loss');
-  }
+  const getColKey = (e) => {
+    const txt = `${e.itemKey || ''} ${e.itemLabel || ''} ${e.notes || ''}`.toLowerCase();
+    if (txt.includes('rod') || txt.includes('bending') || txt.includes('binding') || txt.includes('steel') || txt.includes('స్టీల్')) return 'Rod_Bending';
+    if (txt.includes('cement') || txt.includes('cimment') || txt.includes('సిమెంట్') || txt.includes('brick') || txt.includes('ఇటుక') || txt.includes('రాయి')) return 'Cement_Rayi';
+    if (txt.includes('kankara') || txt.includes('కంకర') || txt.includes('metal') || txt.includes('aggregate')) return 'Kankara_Metal';
+    if (txt.includes('cent') || txt.includes('సెంట్రింగ్') || txt.includes('piller') || txt.includes('pillar') || txt.includes('tape')) return 'Centering';
+    if (txt.includes('sand') || txt.includes('esuka') || txt.includes('ఇసుక')) return 'Sand_Esuka';
+    if (txt.includes('paint') || txt.includes('పెయింట్') || txt.includes('oil')) return 'Paint_Oil';
+    if (txt.includes('darwaza') || txt.includes('దర్వాజా') || txt.includes('wood') || txt.includes('కలప') || txt.includes('clamp') || txt.includes('fevicol') || txt.includes('fevical')) return 'Darwaza_Wood';
+    if (txt.includes('miller') || txt.includes('mixer') || txt.includes('lift') || txt.includes('motor')) return 'Mixer_Lift_Motor';
+    if (e.category === 'labor' || txt.includes('mestri') || txt.includes('మేస్త్రీ') || txt.includes('kuli') || txt.includes('కూలీ') || txt.includes('ముఠా') || txt.includes('mutha') || txt.includes('slab')) return 'Mestri_Kuli';
+    return 'Other_Expenses';
+  };
+
+  const totals = {
+    Mestri_Kuli: 0,
+    Rod_Bending: 0,
+    Cement_Rayi: 0,
+    Kankara_Metal: 0,
+    Centering: 0,
+    Sand_Esuka: 0,
+    Paint_Oil: 0,
+    Darwaza_Wood: 0,
+    Mixer_Lift_Motor: 0,
+    Other_Expenses: 0,
+    Row_Total: 0
+  };
+
+  const rows = state.entries
+    .filter(e => e.entryType !== 'collection')
+    .map(e => {
+      const amt = Number(e.amount || 0);
+      const col = getColKey(e);
+      totals[col] += amt;
+      totals.Row_Total += amt;
+
+      const row = {
+        Date: e.date,
+        Site: getSiteName(e.siteId),
+        Item_Description: e.itemLabel,
+        Qty_Details: e.qty || '',
+        Mestri_Kuli: 0,
+        Rod_Bending: 0,
+        Cement_Rayi: 0,
+        Kankara_Metal: 0,
+        Centering: 0,
+        Sand_Esuka: 0,
+        Paint_Oil: 0,
+        Darwaza_Wood: 0,
+        Mixer_Lift_Motor: 0,
+        Other_Expenses: 0,
+        Total_Amount: amt,
+        Status: e.status === 'paid' ? 'Paid' : 'Unpaid'
+      };
+      row[col] = amt;
+      return row;
+    });
+
+  rows.push({
+    Date: 'TOTAL',
+    Site: '',
+    Item_Description: 'Grand Total (మొత్తం)',
+    Qty_Details: '',
+    Mestri_Kuli: totals.Mestri_Kuli,
+    Rod_Bending: totals.Rod_Bending,
+    Cement_Rayi: totals.Cement_Rayi,
+    Kankara_Metal: totals.Kankara_Metal,
+    Centering: totals.Centering,
+    Sand_Esuka: totals.Sand_Esuka,
+    Paint_Oil: totals.Paint_Oil,
+    Darwaza_Wood: totals.Darwaza_Wood,
+    Mixer_Lift_Motor: totals.Mixer_Lift_Motor,
+    Other_Expenses: totals.Other_Expenses,
+    Total_Amount: totals.Row_Total,
+    Status: ''
+  });
+
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Category_Wise_Sheet');
 
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet((state.attendance || []).map(a => {
     const w = getWorker(a.workerId);
@@ -1614,7 +1613,7 @@ function exportToExcel() {
     };
   })), 'Attendance');
 
-  XLSX.writeFile(wb, `Sai_Pooja_Constructions_${todayISO()}.xlsx`);
+  XLSX.writeFile(wb, `Sai_Pooja_Category_Report_${todayISO()}.xlsx`);
 }
 
 function exportCredentialsExcel() {
@@ -1716,7 +1715,6 @@ function handleCameraFile(fileInputId, previewImgId, hiddenDataId, clearBtnId) {
   input?.addEventListener('change', e => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
-
     const reader = new FileReader();
     reader.onload = function(evt) {
       const img = new Image();
@@ -1726,14 +1724,9 @@ function handleCameraFile(fileInputId, previewImgId, hiddenDataId, clearBtnId) {
         const scale = img.width > maxW ? (maxW / img.width) : 1;
         canvas.width = img.width * scale;
         canvas.height = img.height * scale;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
         const compressedBase64 = canvas.toDataURL('image/jpeg', 0.7);
-
-        if (preview) {
-          preview.src = compressedBase64;
-          preview.style.display = 'block';
-        }
+        if (preview) { preview.src = compressedBase64; preview.style.display = 'block'; }
         if (hidden) hidden.value = compressedBase64;
         if (clearBtn) clearBtn.style.display = 'inline-block';
       };
@@ -1744,10 +1737,7 @@ function handleCameraFile(fileInputId, previewImgId, hiddenDataId, clearBtnId) {
 
   clearBtn?.addEventListener('click', () => {
     if (input) input.value = '';
-    if (preview) {
-      preview.src = '';
-      preview.style.display = 'none';
-    }
+    if (preview) { preview.src = ''; preview.style.display = 'none'; }
     if (hidden) hidden.value = '';
     clearBtn.style.display = 'none';
   });
@@ -1857,29 +1847,20 @@ document.getElementById('summaryMonthPicker')?.addEventListener('change', e => {
   });
 });
 
-// Modal Auto-Calc & Current-Amount-Only Sync Event Listeners
 document.getElementById('entryQty')?.addEventListener('input', autoCalcModalLaborAmount);
 document.getElementById('entryAmount')?.addEventListener('input', updateModalWeeklyLaborSummary);
 document.getElementById('entryType')?.addEventListener('change', updateModalWeeklyLaborSummary);
 document.getElementById('entrySite')?.addEventListener('change', updateModalWeeklyLaborSummary);
 document.getElementById('entryDate')?.addEventListener('change', updateModalWeeklyLaborSummary);
 
-// తీసుకున్నది (Paid) ఎడిట్ చేస్తే ఇవ్వాల్సింది (Due) ఆటోమేటిక్‌గా మారుతుంది
 document.getElementById('modalLaborWeekPaidInput')?.addEventListener('input', e => {
-  const paidVal = Number(e.target.value || 0);
   const dueInput = document.getElementById('modalLaborWeekDueInput');
-  if (dueInput) {
-    dueInput.value = Math.max(0, currentModalWeekTotal - paidVal);
-  }
+  if (dueInput) dueInput.value = Math.max(0, currentModalWeekTotal - Number(e.target.value || 0));
 });
 
-// ఇవ్వాల్సింది (Due) ఎడిట్ చేస్తే తీసుకున్నది (Paid) ఆటోమేటిక్‌గా మారుతుంది
 document.getElementById('modalLaborWeekDueInput')?.addEventListener('input', e => {
-  const dueVal = Number(e.target.value || 0);
   const paidInput = document.getElementById('modalLaborWeekPaidInput');
-  if (paidInput) {
-    paidInput.value = Math.max(0, currentModalWeekTotal - dueVal);
-  }
+  if (paidInput) paidInput.value = Math.max(0, currentModalWeekTotal - Number(e.target.value || 0));
 });
 
 document.getElementById('adminAttDateFilter')?.addEventListener('change', e => {
